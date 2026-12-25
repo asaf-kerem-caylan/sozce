@@ -1,0 +1,77 @@
+export type CEFRLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+
+export type EntryType = 'kelime' | 'deyim' | 'collocation' | 'phrasal' | 'kalip';
+
+export type ReviewRating = 1 | 2 | 3 | 4; // 1: Tekrar, 2: Zor, 3: İyi, 4: Kolay
+
+export type CardStatus = 'new' | 'learning' | 'review' | 'mastered';
+
+export type AppView = 'today' | 'study' | 'library' | 'quiz' | 'progress';
+
+export type QuizMode = 'mcq-en-tr' | 'mcq-tr-en' | 'cloze' | 'match';
+
+export type StudyDeckMode = 'due' | 'new' | 'favorites' | 'difficult' | 'all';
+
+export interface VocabEntry {
+  id: string;
+  term: string;
+  ipa: string;
+  level: CEFRLevel;
+  type: EntryType;
+  topic: string;
+  partOfSpeech: string;
+  trMeaning: string;
+  altMeanings?: string[];
+  enDefinition: string;
+  exampleEn: string;
+  exampleTr: string;
+  usageNote?: string;
+  related?: string[];
+  /** Present on user-created custom cards */
+  isCustom?: boolean;
+  createdAt?: number;
+}
+
+export interface CardProgress {
+  entryId: string;
+  status: CardStatus;
+  repetition: number;
+  interval: number; // in days (fractional for < 1 day learning steps)
+  easeFactor: number;
+  nextReview: number; // timestamp ms
+  lastReviewed: number | null;
+  lapses: number;
+  correctCount: number;
+  wrongCount: number;
+  favorite: boolean;
+}
+
+export interface DailyActivity {
+  date: string; // YYYY-MM-DD local
+  reviewed: number;
+  correct: number;
+  newLearned: number;
+}
+
+export type VoiceGender = 'male' | 'female' | 'auto';
+
+export interface AppSettings {
+  theme: 'light' | 'dark';
+  dailyGoal: number;
+  accent: 'en-GB' | 'en-US';
+  speechRate: number;
+  voiceGender: VoiceGender;
+  voiceURI?: string;
+  autoPronounce: boolean;
+  quizUpdatesSrs: boolean;
+}
+
+export interface BackupPayload {
+  app: 'sozce';
+  version: number;
+  exportedAt: string;
+  progress: Record<string, CardProgress>;
+  customEntries: VocabEntry[];
+  activity: Record<string, DailyActivity>;
+  settings: AppSettings;
+}

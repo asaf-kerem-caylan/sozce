@@ -1,0 +1,129 @@
+import { CEFRLevel, EntryType, VocabEntry } from '../types';
+import { A1_A2_ENTRIES } from './levels/a1a2';
+import { B1_B2_ENTRIES } from './levels/b1b2';
+import { C1_C2_ENTRIES } from './levels/c1c2';
+import { A1_PACK } from './packs/a1Pack';
+import { A2_PACK } from './packs/a2Pack';
+import { B1_PACK } from './packs/b1Pack';
+import { B2_PACK } from './packs/b2Pack';
+import { C1_PACK } from './packs/c1Pack';
+import { C2_PACK } from './packs/c2Pack';
+
+export const BUILT_IN_ENTRIES: VocabEntry[] = [
+  ...A1_A2_ENTRIES,
+  ...A1_PACK,
+  ...A2_PACK,
+  ...B1_B2_ENTRIES,
+  ...B1_PACK,
+  ...B2_PACK,
+  ...C1_C2_ENTRIES,
+  ...C1_PACK,
+  ...C2_PACK,
+];
+
+export const CEFR_LEVELS: CEFRLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
+export const CEFR_META: Record<CEFRLevel, { title: string; subtitle: string; code: string }> = {
+  A1: { title: 'Başlangıç', subtitle: 'Temel ifadeler ve günlük kelimeler', code: 'A1' },
+  A2: { title: 'Temel', subtitle: 'Sık kullanılan kalıplar ve eşdizimler', code: 'A2' },
+  B1: { title: 'Orta', subtitle: 'Bağımsız iletişim ve deyimsel fiiller', code: 'B1' },
+  B2: { title: 'Orta Üstü', subtitle: 'Akıcı ifade, deyimler ve nüanslar', code: 'B2' },
+  C1: { title: 'İleri', subtitle: 'Akademik, profesyonel ve güçlü kalıplar', code: 'C1' },
+  C2: { title: 'Yetkin', subtitle: 'Edebi derinlik ve incelikli deyimler', code: 'C2' },
+};
+
+export const ENTRY_TYPES: EntryType[] = ['kelime', 'deyim', 'collocation', 'phrasal', 'kalip'];
+
+export const ENTRY_TYPE_LABELS: Record<EntryType, string> = {
+  kelime: 'Kelime',
+  deyim: 'Deyim',
+  collocation: 'Eşdizim',
+  phrasal: 'Deyimsel Fiil',
+  kalip: 'Kalıp',
+};
+
+export const ENTRY_TYPE_ENGLISH: Record<EntryType, string> = {
+  kelime: 'Vocabulary',
+  deyim: 'Idiom',
+  collocation: 'Collocation',
+  phrasal: 'Phrasal Verb',
+  kalip: 'Expression',
+};
+
+export const TOPICS = [
+  'Günlük Yaşam',
+  'Sosyal',
+  'İş & Kariyer',
+  'Akademik',
+  'Seyahat',
+  'Duygular',
+  'Hukuk & Politika',
+  'Kültür & Edebiyat',
+];
+
+/**
+ * Accent-insensitive Turkish/English normalizer for instant search.
+ */
+export function normalizeText(value: string): string {
+  return value
+    .toLocaleLowerCase('tr-TR')
+    .replace(/ğ/g, 'g')
+    .replace(/ü/g, 'u')
+    .replace(/ş/g, 's')
+    .replace(/ı/g, 'i')
+    .replace(/ö/g, 'o')
+    .replace(/ç/g, 'c')
+    .replace(/[âîû]/g, (m) => ({ â: 'a', î: 'i', û: 'u' })[m] || m)
+    .trim();
+}
+
+/**
+ * Returns a deterministic daily featured idiom or collocation for the dashboard.
+ */
+export function getDailySpotlight(entries: VocabEntry[]): VocabEntry {
+  const rich = entries.filter((e) => e.type === 'deyim' || e.type === 'collocation');
+  const pool = rich.length > 0 ? rich : entries;
+  const now = new Date();
+  const daySeed = now.getFullYear() * 372 + (now.getMonth() + 1) * 31 + now.getDate();
+  return pool[daySeed % pool.length];
+}
+
+/**
+ * Builds a fill-in-the-blank sentence from an entry's example sentence when possible.
+ * Returns null if the term cannot be cleanly masked.
+ */
+export function buildClozeSentence(entry: VocabEntry): { before: string; blank: string; after: string } | null {
+  const cleaned = entry.term.replace(/[.!?…]+$/g, '').trim();
+  if (!cleaned) return null;
+
+  const escaped = cleaned.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const direct = new RegExp(`\\b(${escaped}\\w*)\\b`, 'i');
+  const match = entry.exampleEn.match(direct);
+  if (match && match.index !== undefined) {
+    return {
+      before: entry.exampleEn.slice(0, match.index),
+      blank: match[0],
+      after: entry.exampleEn.slice(match.index + match[0].length),
+    };
+  }
+
+  // Try matching the root verb form for multi-word phrases (e.g. "make a decision" -> "makes a decision")
+  const parts = cleaned.split(/\s+/);
+  if (parts.length >= 2) {
+    const tail = parts.slice(1).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+');
+    const headRoot = parts[0].replace(/[ey]$/i, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (headRoot.length >= 2) {
+      const fuzzy = new RegExp(`\\b(${headRoot}\\w*\\s+${tail})\\b`, 'i');
+      const m2 = entry.exampleEn.match(fuzzy);
+      if (m2 && m2.index !== undefined) {
+        return {
+          before: entry.exampleEn.slice(0, m2.index),
+          blank: m2[0],
+          after: entry.exampleEn.slice(m2.index + m2[0].length),
+        };
+      }
+    }
+  }
+
+  return null;
+}

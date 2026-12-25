@@ -1,0 +1,6 @@
+{
+  "name": "Sözce",
+  "description": "A1'den C2'ye İngilizce–Türkçe kelime, deyim, eşdizim (collocation), phrasal verb ve kalıpları aralıklı tekrarla öğreten çevrimdışı öncelikli (local-first) PWA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
