@@ -1,4 +1,4 @@
-import { AppSettings, BackupPayload, CardProgress, DailyActivity, VocabEntry } from '../types';
+import { AppSettings, BackupPayload, CardProgress, DailyActivity, ThemeMode, VocabEntry } from '../types';
 
 const DB_NAME = 'sozce-local-db';
 const DB_VERSION = 1;
@@ -12,7 +12,7 @@ const KEYS = {
 } as const;
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  theme: 'light',
+  theme: 'system',
   dailyGoal: 20,
   accent: 'en-GB',
   speechRate: 0.95,
@@ -96,11 +96,11 @@ function writeLocalFallback<T>(key: string, value: T): void {
 }
 
 export async function loadPersistedState(): Promise<PersistedState> {
-  const initialTheme: 'light' | 'dark' = (() => {
+  const initialTheme: ThemeMode = (() => {
     try {
       const saved = localStorage.getItem('sozce-theme');
-      if (saved === 'dark' || saved === 'light') return saved;
-      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      if (saved === 'dark' || saved === 'light' || saved === 'system') return saved;
+      return 'system';
     } catch {
       return 'light';
     }
@@ -211,6 +211,12 @@ export function validateBackup(raw: unknown): BackupPayload | null {
     progress: (obj.progress || {}) as Record<string, CardProgress>,
     customEntries: obj.customEntries as VocabEntry[],
     activity: (obj.activity && typeof obj.activity === 'object' ? obj.activity : {}) as Record<string, DailyActivity>,
-    settings: { ...DEFAULT_SETTINGS, ...(obj.settings && typeof obj.settings === 'object' ? obj.settings : {}) } as AppSettings,
+    settings: (() => {
+      const merged = { ...DEFAULT_SETTINGS, ...(obj.settings && typeof obj.settings === 'object' ? obj.settings : {}) } as AppSettings;
+      if (merged.theme !== 'light' && merged.theme !== 'dark' && merged.theme !== 'system') {
+        merged.theme = 'system';
+      }
+      return merged;
+    })(),
   };
 }

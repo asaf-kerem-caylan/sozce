@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, Moon, Sun, Trash2, Upload, Volume2 } from 'lucide-react';
+import { Download, Monitor, Moon, Sun, Trash2, Upload, Volume2 } from 'lucide-react';
 import { CEFR_LEVELS, CEFR_META, ENTRY_TYPES, ENTRY_TYPE_LABELS } from '../data/curriculum';
 import { getEnglishVoices, isSpeechSupported, pickBestVoice, speakEnglish } from '../lib/speech';
 import { calculateStreak, getLastNDays } from '../lib/srs';
@@ -267,19 +267,32 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
         <h2 className="text-lg font-semibold text-[#14181F] dark:text-[#EDF1F7]">Tercihler</h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <p className="text-sm font-medium text-[#14181F] dark:text-[#EDF1F7]">Görünüm teması</p>
-              <p className="text-xs text-[#64748B] dark:text-[#8E9CAD]">Açık veya koyu okuma yüzeyi</p>
+              <p className="text-xs text-[#64748B] dark:text-[#8E9CAD]">Açık, koyu veya cihaz teması</p>
             </div>
-            <button
-              type="button"
-              onClick={() => onUpdateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })}
-              className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-lg border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#0F141B] text-xs font-medium text-[#14181F] dark:text-[#EDF1F7] cursor-pointer"
-            >
-              {settings.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              <span>{settings.theme === 'dark' ? 'Açık Tema' : 'Koyu Tema'}</span>
-            </button>
+            <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#EBEEF2] dark:bg-[#19212C] self-start sm:self-auto">
+              {[
+                { id: 'light' as const, label: 'Açık', Icon: Sun },
+                { id: 'dark' as const, label: 'Koyu', Icon: Moon },
+                { id: 'system' as const, label: 'Sistem', Icon: Monitor },
+              ].map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => onUpdateSettings({ theme: id })}
+                  className={`inline-flex items-center gap-1.5 min-h-[34px] px-2.5 text-xs font-medium rounded-md cursor-pointer transition-colors ${
+                    settings.theme === id
+                      ? 'bg-white dark:bg-[#273241] text-[#14181F] dark:text-[#EDF1F7] shadow-sm'
+                      : 'text-[#526071] dark:text-[#94A3B8] hover:text-[#14181F] dark:hover:text-[#EDF1F7]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="space-y-2">

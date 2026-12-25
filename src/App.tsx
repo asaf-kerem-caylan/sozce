@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BarChart3, BookOpen, HelpCircle, Home, Layers, Plus } from 'lucide-react';
+import { BarChart3, BookOpen, HelpCircle, Home, Layers, Moon, Plus, Sun } from 'lucide-react';
 import { BUILT_IN_ENTRIES } from './data/curriculum';
 import { calculateNextReview, createInitialProgress, getTodayKey } from './lib/srs';
 import { DEFAULT_SETTINGS, loadPersistedState, saveKey } from './lib/storage';
@@ -66,19 +66,33 @@ export default function App() {
     };
   }, []);
 
-  // Keep <html class="dark"> synced with settings.theme
+  // Resolve effective light/dark appearance (supports 'system' mode)
+  const [systemDark, setSystemDark] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    setSystemDark(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const isDarkMode = settings.theme === 'dark' || (settings.theme === 'system' && systemDark);
+
+  // Keep <html class="dark">, color-scheme, and theme-color synced
   useEffect(() => {
     const root = document.documentElement;
-    if (settings.theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
+    root.classList.toggle('dark', isDarkMode);
+    root.style.colorScheme = isDarkMode ? 'dark' : 'light';
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', settings.theme === 'dark' ? '#0D1117' : '#0F5C6E');
+      metaTheme.setAttribute('content', isDarkMode ? '#0D1117' : '#0F5C6E');
     }
-  }, [settings.theme]);
+  }, [isDarkMode]);
 
   const allEntries = useMemo(() => {
     return [...customEntries, ...BUILT_IN_ENTRIES];
@@ -322,15 +336,30 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: 1 primary action */}
-          <button
-            type="button"
-            onClick={openNewCardModal}
-            className="inline-flex items-center gap-1.5 min-h-[36px] md:min-h-[38px] px-3.5 md:px-4 py-1.5 rounded-lg bg-[#0F5C6E] text-white text-xs font-semibold hover:bg-[#0B4654] dark:bg-[#2F8FA4] dark:hover:bg-[#3FA3B8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Kart Ekle</span>
-          </button>
+          {/* Zone 3: Quick theme toggle + primary action */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleUpdateSettings({ theme: isDarkMode ? 'light' : 'dark' })}
+              aria-label={isDarkMode ? 'Açık temaya geç' : 'Koyu temaya geç'}
+              title={isDarkMode ? 'Açık temaya geç' : 'Koyu temaya geç'}
+              className="inline-flex items-center justify-center w-[36px] h-[36px] md:w-[38px] md:h-[38px] rounded-lg border border-[#DCE2E9] dark:border-[#242F3D] bg-white dark:bg-[#161D26] text-[#526071] dark:text-[#C5D0DC] hover:text-[#14181F] dark:hover:text-[#EDF1F7] hover:border-[#0F5C6E] dark:hover:border-[#4BB2C7] transition-colors shrink-0 cursor-pointer"
+            >
+              {isDarkMode ? (
+                <Sun className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Moon className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={openNewCardModal}
+              className="inline-flex items-center gap-1.5 min-h-[36px] md:min-h-[38px] px-3.5 md:px-4 py-1.5 rounded-lg bg-[#0F5C6E] text-white text-xs font-semibold hover:bg-[#0B4654] dark:bg-[#2F8FA4] dark:hover:bg-[#3FA3B8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Kart Ekle</span>
+            </button>
+          </div>
         </div>
       </header>
 

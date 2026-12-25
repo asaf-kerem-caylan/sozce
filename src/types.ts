@@ -54,9 +54,10 @@ export interface DailyActivity {
 }
 
 export type VoiceGender = 'male' | 'female' | 'auto';
+export type ThemeMode = 'light' | 'dark' | 'system';
 
 export interface AppSettings {
-  theme: 'light' | 'dark';
+  theme: ThemeMode;
   dailyGoal: number;
   accent: 'en-GB' | 'en-US';
   speechRate: number;
