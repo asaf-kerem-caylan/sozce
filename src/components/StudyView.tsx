@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
-import { Bookmark, Check, RotateCcw, Volume2 } from 'lucide-react';
+import {
+  Bookmark,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  RotateCcw,
+  Shuffle,
+  Volume2,
+} from 'lucide-react';
 import { CEFR_LEVELS, ENTRY_TYPES, ENTRY_TYPE_LABELS } from '../data/curriculum';
 import { speakEnglish } from '../lib/speech';
 import { isDue, previewIntervals } from '../lib/srs';
@@ -25,15 +34,27 @@ interface StudyViewProps {
   onChangeType: (t: EntryType | 'all') => void;
   onRateCard: (entryId: string, rating: ReviewRating) => void;
   onToggleFavorite: (entryId: string) => void;
+  onToggleViewed: (entryId: string) => void;
+  onOpenSavedView: (tab: 'saved' | 'viewed') => void;
 }
 
 const DECK_MODES: { id: StudyDeckMode; label: string }[] = [
   { id: 'due', label: 'Tekrar' },
   { id: 'new', label: 'Yeni' },
-  { id: 'favorites', label: 'Favoriler' },
+  { id: 'random', label: 'Rastgele' },
+  { id: 'favorites', label: 'Kaydedilenler' },
   { id: 'difficult', label: 'Zorlanılanlar' },
   { id: 'all', label: 'Tümü' },
 ];
+
+function shuffleArray<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 
 export const StudyView: React.FC<StudyViewProps> = ({
   entries,
@@ -47,6 +68,8 @@ export const StudyView: React.FC<StudyViewProps> = ({
   onChangeType,
   onRateCard,
   onToggleFavorite,
+  onToggleViewed,
+  onOpenSavedView,
 }) => {
   const [sessionQueue, setSessionQueue] = useState<string[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -54,6 +77,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
   const [sessionReviewed, setSessionReviewed] = useState(0);
   const [sessionCorrect, setSessionCorrect] = useState(0);
   const [sessionSeed, setSessionSeed] = useState(0);
+  const [randomNotice, setRandomNotice] = useState<string | null>(null);
 
   const entryMap = useMemo(() => {
     const map = new Map<string, VocabEntry>();
@@ -70,28 +94,32 @@ export const StudyView: React.FC<StudyViewProps> = ({
       const p = progress[e.id];
       if (deckMode === 'due') return isDue(p, now);
       if (deckMode === 'new') return !p || p.status === 'new';
+      if (deckMode === 'random') return !p?.viewed && !p?.favorite;
       if (deckMode === 'favorites') return !!p?.favorite;
       if (deckMode === 'difficult') return !!p && (p.lapses > 0 || p.wrongCount > p.correctCount);
       return true;
     });
 
-    const sorted = [...filtered];
+    let ordered = [...filtered];
     if (deckMode === 'due') {
-      sorted.sort((a, b) => (progress[a.id]?.nextReview || 0) - (progress[b.id]?.nextReview || 0));
+      ordered.sort((a, b) => (progress[a.id]?.nextReview || 0) - (progress[b.id]?.nextReview || 0));
+    } else if (deckMode === 'random') {
+      ordered = shuffleArray(ordered);
     } else if (deckMode === 'all') {
-      sorted.sort((a, b) => {
+      ordered.sort((a, b) => {
         const aDue = isDue(progress[a.id], now) ? 0 : 1;
         const bDue = isDue(progress[b.id], now) ? 0 : 1;
         return aDue - bDue;
       });
     }
 
-    setSessionQueue(sorted.slice(0, 40).map((e) => e.id));
+    setSessionQueue(ordered.slice(0, 40).map((e) => e.id));
     setCurrentIndex(0);
     setFlipped(false);
     setSessionReviewed(0);
     setSessionCorrect(0);
-    // Intentionally exclude progress from deps so rating a card doesn't wipe the active session queue
+    setRandomNotice(null);
+    // Intentionally exclude progress from deps so marking viewed/saved/rating doesn't wipe the active session queue
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deckMode, levelFilter, typeFilter, entries.length, sessionSeed]);
 
@@ -109,6 +137,55 @@ export const StudyView: React.FC<StudyViewProps> = ({
       });
     }
   }, [activeEntry, settings.autoPronounce, settings.accent, settings.speechRate, settings.voiceGender, settings.voiceURI, flipped]);
+
+  const handleGoPrev = useCallback(() => {
+    if (currentIndex <= 0) return;
+    setFlipped(false);
+    setRandomNotice(null);
+    setCurrentIndex((idx) => Math.max(0, idx - 1));
+  }, [currentIndex]);
+
+  const handleGoNext = useCallback(() => {
+    if (currentIndex >= sessionQueue.length - 1) return;
+    setFlipped(false);
+    setRandomNotice(null);
+    setCurrentIndex((idx) => Math.min(sessionQueue.length - 1, idx + 1));
+  }, [currentIndex, sessionQueue.length]);
+
+  const handleRandomRefresh = useCallback(() => {
+    const eligible = entries.filter((e) => {
+      if (levelFilter !== 'all' && e.level !== levelFilter) return false;
+      if (typeFilter !== 'all' && e.type !== typeFilter) return false;
+      const p = progress[e.id];
+      return !p?.viewed && !p?.favorite;
+    });
+
+    if (eligible.length === 0) {
+      setRandomNotice('Bu filtrede görülmemiş ve kaydedilmemiş kart kalmadı.');
+      return;
+    }
+
+    const withoutCurrent = activeEntry
+      ? eligible.filter((e) => e.id !== activeEntry.id)
+      : eligible;
+
+    if (withoutCurrent.length === 0) {
+      setRandomNotice('Bu filtrede gösterecek başka görülmemiş kart kalmadı.');
+      return;
+    }
+
+    const picked = withoutCurrent[Math.floor(Math.random() * withoutCurrent.length)];
+    setRandomNotice(null);
+    setFlipped(false);
+    setSessionQueue((q) => {
+      if (q.length === 0) return [picked.id];
+      const next = [...q];
+      const insertAt = Math.min(next.length, currentIndex + 1);
+      next.splice(insertAt, 0, picked.id);
+      return next;
+    });
+    setCurrentIndex((idx) => (sessionQueue.length === 0 ? 0 : idx + 1));
+  }, [activeEntry, currentIndex, entries, levelFilter, progress, sessionQueue.length, typeFilter]);
 
   const handleRate = useCallback(
     (rating: ReviewRating) => {
@@ -129,6 +206,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
         });
       }
 
+      setRandomNotice(null);
       setFlipped(false);
       setCurrentIndex((idx) => idx + 1);
     },
@@ -145,6 +223,12 @@ export const StudyView: React.FC<StudyViewProps> = ({
       if (e.code === 'Space' || e.key === 'Enter') {
         e.preventDefault();
         setFlipped((f) => !f);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handleGoPrev();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleGoNext();
       } else if (flipped && ['1', '2', '3', '4'].includes(e.key)) {
         e.preventDefault();
         handleRate(Number(e.key) as ReviewRating);
@@ -159,11 +243,26 @@ export const StudyView: React.FC<StudyViewProps> = ({
       } else if (e.key.toLowerCase() === 's') {
         e.preventDefault();
         onToggleFavorite(activeEntry.id);
+      } else if (e.key.toLowerCase() === 'v') {
+        e.preventDefault();
+        onToggleViewed(activeEntry.id);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeEntry, flipped, handleRate, onToggleFavorite, settings.accent, settings.speechRate, settings.voiceGender, settings.voiceURI]);
+  }, [
+    activeEntry,
+    flipped,
+    handleGoNext,
+    handleGoPrev,
+    handleRate,
+    onToggleFavorite,
+    onToggleViewed,
+    settings.accent,
+    settings.speechRate,
+    settings.voiceGender,
+    settings.voiceURI,
+  ]);
 
   const progressPct = sessionQueue.length > 0 ? Math.min(100, Math.round((currentIndex / sessionQueue.length) * 100)) : 0;
   const isFinished = sessionQueue.length > 0 && currentIndex >= sessionQueue.length;
@@ -179,7 +278,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
               Kart çalışması
             </h1>
             <p className="text-xs text-[#526071] dark:text-[#94A3B8] mt-1">
-              Aralıklı tekrar (SM-2) ile hatırlama sürene göre en doğru zamanda sorulur.
+              İleri/geri gezinebilir, kartları görüldü veya kaydedildi olarak ayırabilirsin.
             </p>
           </div>
           {sessionQueue.length > 0 && !isFinished && (
@@ -272,21 +371,32 @@ export const StudyView: React.FC<StudyViewProps> = ({
             </h2>
             <p className="text-sm text-[#526071] dark:text-[#94A3B8] max-w-sm mx-auto">
               {deckMode === 'due'
-                ? 'Seçili filtrede tekrar zamanı gelen kart yok. Yeni kartlarla devam edebilirsin.'
-                : deckMode === 'favorites'
-                  ? 'Henüz bu filtrede favoriye eklenmiş bir kart yok.'
-                  : deckMode === 'difficult'
-                    ? 'Şu anda zorlandığın işaretli bir kart görünmüyor. Harika gidiyorsun!'
-                    : 'Farklı bir seviye veya tür seçerek çalışmaya devam edebilirsin.'}
+                ? 'Seçili filtrede tekrar zamanı gelen kart yok. Rastgele veya yeni kartlarla devam edebilirsin.'
+                : deckMode === 'random'
+                  ? 'Bu filtredeki tüm kartlar görüldü veya kaydedildi olarak işaretlenmiş. Listem sayfasından inceleyebilirsin.'
+                  : deckMode === 'favorites'
+                    ? 'Henüz bu filtrede kaydedilmiş bir kart yok.'
+                    : deckMode === 'difficult'
+                      ? 'Şu anda zorlandığın işaretli bir kart görünmüyor. Harika gidiyorsun!'
+                      : 'Farklı bir seviye veya tür seçerek çalışmaya devam edebilirsin.'}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              {deckMode !== 'new' && (
+              {deckMode === 'random' && (
                 <button
                   type="button"
-                  onClick={() => onChangeDeckMode('new')}
+                  onClick={() => onOpenSavedView('viewed')}
                   className="min-h-[42px] px-5 py-2 rounded-lg bg-[#0F5C6E] text-white text-sm font-semibold hover:bg-[#0B4654] transition-colors cursor-pointer"
                 >
-                  Yeni Kartlara Geç
+                  Görülen Kartlara Git
+                </button>
+              )}
+              {deckMode !== 'new' && deckMode !== 'random' && (
+                <button
+                  type="button"
+                  onClick={() => onChangeDeckMode('random')}
+                  className="min-h-[42px] px-5 py-2 rounded-lg bg-[#0F5C6E] text-white text-sm font-semibold hover:bg-[#0B4654] transition-colors cursor-pointer"
+                >
+                  Rastgele Kart Getir
                 </button>
               )}
               <button
@@ -333,15 +443,16 @@ export const StudyView: React.FC<StudyViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => onChangeDeckMode('new')}
-                className="min-h-[42px] px-4 py-2 rounded-lg border border-[#D4DBE3] dark:border-[#2C3947] text-sm font-medium text-[#14181F] dark:text-[#EDF1F7] hover:bg-[#F5F7FA] dark:hover:bg-[#1E2733] transition-colors cursor-pointer"
+                onClick={() => onChangeDeckMode('random')}
+                className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-lg border border-[#D4DBE3] dark:border-[#2C3947] text-sm font-medium text-[#14181F] dark:text-[#EDF1F7] hover:bg-[#F5F7FA] dark:hover:bg-[#1E2733] transition-colors cursor-pointer"
               >
-                Yeni Kart Çalış
+                <Shuffle className="w-4 h-4" />
+                Rastgele Desteye Geç
               </button>
             </div>
           </div>
         ) : activeEntry ? (
-          <div className="space-y-5">
+          <div className="space-y-4">
             {/* Flip Flashcard */}
             <div className="flashcard-scene">
               <div
@@ -363,14 +474,14 @@ export const StudyView: React.FC<StudyViewProps> = ({
                   aria-label="Kartın arkasını çevirmek için tıkla"
                   className="flashcard-face absolute inset-0 flex flex-col justify-between p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] cursor-pointer"
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-xs text-[#526071] dark:text-[#94A3B8]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-[#526071] dark:text-[#94A3B8] truncate">
                       {activeEntry.level} <span aria-hidden="true">·</span>{' '}
                       {ENTRY_TYPE_LABELS[activeEntry.type]} <span aria-hidden="true">·</span>{' '}
                       {activeEntry.topic}
                     </span>
                     <div
-                      className="flex items-center gap-1"
+                      className="flex items-center gap-1 shrink-0"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <button
@@ -383,24 +494,41 @@ export const StudyView: React.FC<StudyViewProps> = ({
                             voiceURI: settings.voiceURI,
                           })
                         }
-                        className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] hover:text-[#0F5C6E] dark:hover:text-[#66C2D6] transition-colors cursor-pointer"
+                        className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] hover:text-[#0F5C6E] dark:hover:text-[#66C2D6] transition-colors cursor-pointer"
                         aria-label="Telaffuzu dinle (A)"
                         title="Dinle (A)"
                       >
-                        <Volume2 className="w-5 h-5" />
+                        <Volume2 className="w-[18px] h-[18px]" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onToggleViewed(activeEntry.id)}
+                        className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2 sm:px-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                          activeProgress?.viewed
+                            ? 'text-[#0F5C6E] dark:text-[#66C2D6] bg-[#E8F2F4] dark:bg-[#142A32]'
+                            : 'text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                        }`}
+                        aria-label={activeProgress?.viewed ? 'Görüldü işaretini kaldır (V)' : 'Görüldü olarak işaretle (V)'}
+                        aria-pressed={!!activeProgress?.viewed}
+                        title="Görüldü / Viewed (V)"
+                      >
+                        <Eye className="w-[18px] h-[18px]" />
+                        <span className="hidden sm:inline">Görüldü</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => onToggleFavorite(activeEntry.id)}
-                        className={`min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                        className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2 sm:px-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                           activeProgress?.favorite
                             ? 'text-[#B45309] dark:text-[#FBBF24] bg-[#FEF3C7]/60 dark:bg-[#B45309]/20'
                             : 'text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
                         }`}
-                        aria-label="Favoriye ekle veya çıkar (S)"
-                        title="Favori (S)"
+                        aria-label={activeProgress?.favorite ? 'Kaydedilenlerden çıkar (S)' : 'Kaydet (S)'}
+                        aria-pressed={!!activeProgress?.favorite}
+                        title="Kaydet (S)"
                       >
-                        <Bookmark className="w-5 h-5" fill={activeProgress?.favorite ? 'currentColor' : 'none'} />
+                        <Bookmark className="w-[18px] h-[18px]" fill={activeProgress?.favorite ? 'currentColor' : 'none'} />
+                        <span className="hidden sm:inline">{activeProgress?.favorite ? 'Kaydedildi' : 'Kaydet'}</span>
                       </button>
                     </div>
                   </div>
@@ -426,13 +554,13 @@ export const StudyView: React.FC<StudyViewProps> = ({
 
                 {/* Back Face */}
                 <div className="flashcard-face flashcard-back absolute inset-0 flex flex-col justify-between p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#161D26] border border-[#0F5C6E]/35 dark:border-[#4BB2C7]/35 overflow-y-auto">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-xs text-[#526071] dark:text-[#94A3B8]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-[#526071] dark:text-[#94A3B8] truncate">
                       {activeEntry.level} <span aria-hidden="true">·</span>{' '}
                       {ENTRY_TYPE_LABELS[activeEntry.type]} <span aria-hidden="true">·</span>{' '}
                       {activeEntry.partOfSpeech}
                     </span>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
                         onClick={() =>
@@ -443,15 +571,41 @@ export const StudyView: React.FC<StudyViewProps> = ({
                             voiceURI: settings.voiceURI,
                           })
                         }
-                        className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] cursor-pointer"
+                        className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] cursor-pointer"
                         aria-label="Telaffuzu dinle"
                       >
                         <Volume2 className="w-4 h-4" />
                       </button>
                       <button
                         type="button"
+                        onClick={() => onToggleViewed(activeEntry.id)}
+                        className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                          activeProgress?.viewed
+                            ? 'text-[#0F5C6E] dark:text-[#66C2D6] bg-[#E8F2F4] dark:bg-[#142A32]'
+                            : 'text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                        }`}
+                        aria-label={activeProgress?.viewed ? 'Görüldü işaretini kaldır' : 'Görüldü olarak işaretle'}
+                        aria-pressed={!!activeProgress?.viewed}
+                      >
+                        <Eye className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onToggleFavorite(activeEntry.id)}
+                        className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                          activeProgress?.favorite
+                            ? 'text-[#B45309] dark:text-[#FBBF24] bg-[#FEF3C7]/60 dark:bg-[#B45309]/20'
+                            : 'text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                        }`}
+                        aria-label={activeProgress?.favorite ? 'Kaydedilenlerden çıkar' : 'Kaydet'}
+                        aria-pressed={!!activeProgress?.favorite}
+                      >
+                        <Bookmark className="w-4 h-4" fill={activeProgress?.favorite ? 'currentColor' : 'none'} />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setFlipped(false)}
-                        className="min-h-[38px] px-2.5 text-xs font-medium rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] cursor-pointer"
+                        className="min-h-[36px] px-2.5 text-xs font-medium rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] cursor-pointer"
                       >
                         Ön yüz
                       </button>
@@ -567,6 +721,51 @@ export const StudyView: React.FC<StudyViewProps> = ({
                 </button>
               </div>
             ) : null}
+
+            {/* Prev / Random Refresh / Next Navigation Strip */}
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              <button
+                type="button"
+                onClick={handleGoPrev}
+                disabled={currentIndex <= 0}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-xs font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#0F5C6E] dark:hover:border-[#4BB2C7] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                aria-label="Önceki kart (Sol ok)"
+              >
+                <ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Önceki</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleRandomRefresh}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-xs font-medium text-[#0F5C6E] dark:text-[#66C2D6] hover:border-[#0F5C6E] dark:hover:border-[#4BB2C7] hover:bg-[#F3F8F9] dark:hover:bg-[#142A32] transition-colors cursor-pointer whitespace-nowrap"
+                title="Görüldü ve kaydedildi olmayan rastgele yeni bir kart getir"
+              >
+                <Shuffle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">Rastgele Yenile</span>
+                <span className="sm:hidden">Rastgele</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleGoNext}
+                disabled={currentIndex >= sessionQueue.length - 1}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-xs font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#0F5C6E] dark:hover:border-[#4BB2C7] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                aria-label="Sonraki kart (Sağ ok)"
+              >
+                <span>Sonraki</span>
+                <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </button>
+            </div>
+
+            {randomNotice && (
+              <p
+                role="status"
+                className="text-center text-xs text-[#92400E] dark:text-[#FCD34D] bg-[#FFFBEB] dark:bg-[#271C0B] border border-[#E8D0A9] dark:border-[#594017] px-3.5 py-2 rounded-lg"
+              >
+                {randomNotice}
+              </p>
+            )}
           </div>
         ) : null}
       </div>

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Bookmark, ChevronDown, ChevronUp, Pencil, Plus, Search, Trash2, Volume2, X } from 'lucide-react';
+import { Bookmark, ChevronDown, ChevronUp, Eye, Pencil, Plus, Search, Trash2, Volume2, X } from 'lucide-react';
 import {
   CEFR_LEVELS,
   ENTRY_TYPES,
@@ -16,6 +16,7 @@ interface LibraryViewProps {
   settings: AppSettings;
   initialTypeFilter?: EntryType | 'all';
   onToggleFavorite: (id: string) => void;
+  onToggleViewed: (id: string) => void;
   onMarkStatus: (id: string, status: 'mastered' | 'new') => void;
   onOpenNewModal: () => void;
   onEditEntry: (entry: VocabEntry) => void;
@@ -35,6 +36,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   settings,
   initialTypeFilter = 'all',
   onToggleFavorite,
+  onToggleViewed,
   onMarkStatus,
   onOpenNewModal,
   onEditEntry,
@@ -280,13 +282,27 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     </button>
                     <button
                       type="button"
+                      onClick={() => onToggleViewed(entry.id)}
+                      className={`min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                        p?.viewed
+                          ? 'text-[#0F5C6E] dark:text-[#66C2D6]'
+                          : 'text-[#526071] dark:text-[#94A3B8] hover:bg-[#EEF2F6] dark:hover:bg-[#253040]'
+                      }`}
+                      aria-label={p?.viewed ? 'Görüldü işaretini kaldır' : 'Görüldü olarak işaretle'}
+                      title={p?.viewed ? 'Görüldü işaretini kaldır' : 'Görüldü olarak işaretle'}
+                    >
+                      <Eye className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => onToggleFavorite(entry.id)}
                       className={`min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                         p?.favorite
                           ? 'text-[#B45309] dark:text-[#FBBF24]'
                           : 'text-[#526071] dark:text-[#94A3B8] hover:bg-[#EEF2F6] dark:hover:bg-[#253040]'
                       }`}
-                      aria-label={p?.favorite ? 'Favoriden çıkar' : 'Favoriye ekle'}
+                      aria-label={p?.favorite ? 'Kaydedilenlerden çıkar' : 'Kaydet'}
+                      title={p?.favorite ? 'Kaydedilenlerden çıkar' : 'Kaydet'}
                     >
                       <Bookmark className="w-4 h-4" fill={p?.favorite ? 'currentColor' : 'none'} />
                     </button>

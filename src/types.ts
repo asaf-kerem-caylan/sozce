@@ -6,11 +6,11 @@ export type ReviewRating = 1 | 2 | 3 | 4; // 1: Tekrar, 2: Zor, 3: İyi, 4: Kola
 
 export type CardStatus = 'new' | 'learning' | 'review' | 'mastered';
 
-export type AppView = 'today' | 'study' | 'library' | 'quiz' | 'progress';
+export type AppView = 'today' | 'study' | 'library' | 'quiz' | 'saved' | 'progress';
 
 export type QuizMode = 'mcq-en-tr' | 'mcq-tr-en' | 'cloze' | 'match';
 
-export type StudyDeckMode = 'due' | 'new' | 'favorites' | 'difficult' | 'all';
+export type StudyDeckMode = 'due' | 'new' | 'random' | 'favorites' | 'difficult' | 'all';
 
 export interface VocabEntry {
   id: string;
@@ -44,6 +44,8 @@ export interface CardProgress {
   correctCount: number;
   wrongCount: number;
   favorite: boolean;
+  viewed?: boolean;
+  viewedAt?: number | null;
 }
 
 export interface DailyActivity {

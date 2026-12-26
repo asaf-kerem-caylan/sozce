@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BarChart3, BookOpen, HelpCircle, Home, Layers, Moon, Plus, Sun } from 'lucide-react';
+import { BarChart3, BookmarkCheck, BookOpen, HelpCircle, Home, Layers, Moon, Plus, Sun } from 'lucide-react';
 import { BUILT_IN_ENTRIES } from './data/curriculum';
 import { calculateNextReview, createInitialProgress, getTodayKey } from './lib/srs';
 import { DEFAULT_SETTINGS, loadPersistedState, saveKey } from './lib/storage';
@@ -20,6 +20,7 @@ import { LibraryView } from './components/LibraryView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { ProgressView } from './components/ProgressView';
 import { QuizView } from './components/QuizView';
+import { SavedViewedView } from './components/SavedViewedView';
 import { StudyView } from './components/StudyView';
 import { TodayView } from './components/TodayView';
 
@@ -28,6 +29,7 @@ const NAV_ITEMS: { id: AppView; label: string; icon: React.ComponentType<{ class
   { id: 'study', label: 'Çalış', icon: Layers },
   { id: 'library', label: 'Sözlük', icon: BookOpen },
   { id: 'quiz', label: 'Quiz', icon: HelpCircle },
+  { id: 'saved', label: 'Listem', icon: BookmarkCheck },
   { id: 'progress', label: 'İlerleme', icon: BarChart3 },
 ];
 
@@ -45,6 +47,7 @@ export default function App() {
   const [studyLevel, setStudyLevel] = useState<CEFRLevel | 'all'>('all');
   const [studyType, setStudyType] = useState<EntryType | 'all'>('all');
   const [libraryTypeFilter, setLibraryTypeFilter] = useState<EntryType | 'all'>('all');
+  const [savedTab, setSavedTab] = useState<'saved' | 'viewed'>('saved');
 
   // Custom entry modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -141,6 +144,34 @@ export default function App() {
         ...prev,
         [entryId]: { ...current, favorite: !current.favorite },
       };
+      saveKey('progress', next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleViewed = useCallback((entryId: string) => {
+    setProgress((prev) => {
+      const current = prev[entryId] || createInitialProgress(entryId);
+      const nextViewed = !current.viewed;
+      const next = {
+        ...prev,
+        [entryId]: {
+          ...current,
+          viewed: nextViewed,
+          viewedAt: nextViewed ? Date.now() : null,
+        },
+      };
+      saveKey('progress', next);
+      return next;
+    });
+  }, []);
+
+  const handleClearAllViewed = useCallback(() => {
+    setProgress((prev) => {
+      const next: Record<string, CardProgress> = {};
+      for (const [id, p] of Object.entries(prev)) {
+        next[id] = p.viewed ? { ...p, viewed: false, viewedAt: null } : p;
+      }
       saveKey('progress', next);
       return next;
     });
@@ -282,6 +313,11 @@ export default function App() {
     navigate('library');
   };
 
+  const handleOpenSavedView = (tab: 'saved' | 'viewed') => {
+    setSavedTab(tab);
+    navigate('saved');
+  };
+
   const openNewCardModal = () => {
     setEditingEntry(null);
     setModalOpen(true);
@@ -379,6 +415,7 @@ export default function App() {
             onBrowseType={handleBrowseType}
             onToggleFavorite={handleToggleFavorite}
             onOpenQuiz={() => navigate('quiz')}
+            onOpenSavedView={handleOpenSavedView}
           />
         ) : view === 'study' ? (
           <StudyView
@@ -393,6 +430,8 @@ export default function App() {
             onChangeType={setStudyType}
             onRateCard={handleRateCard}
             onToggleFavorite={handleToggleFavorite}
+            onToggleViewed={handleToggleViewed}
+            onOpenSavedView={handleOpenSavedView}
           />
         ) : view === 'library' ? (
           <LibraryView
@@ -401,6 +440,7 @@ export default function App() {
             settings={settings}
             initialTypeFilter={libraryTypeFilter}
             onToggleFavorite={handleToggleFavorite}
+            onToggleViewed={handleToggleViewed}
             onMarkStatus={handleMarkStatus}
             onOpenNewModal={openNewCardModal}
             onEditEntry={openEditCardModal}
@@ -411,6 +451,18 @@ export default function App() {
             entries={allEntries}
             settings={settings}
             onRateCard={handleRateCard}
+          />
+        ) : view === 'saved' ? (
+          <SavedViewedView
+            entries={allEntries}
+            progress={progress}
+            settings={settings}
+            activeTab={savedTab}
+            onChangeTab={setSavedTab}
+            onToggleFavorite={handleToggleFavorite}
+            onToggleViewed={handleToggleViewed}
+            onClearAllViewed={handleClearAllViewed}
+            onStartRandomStudy={() => handleStartStudy({ mode: 'random', level: 'all', type: 'all' })}
           />
         ) : (
           <ProgressView
@@ -439,7 +491,7 @@ export default function App() {
         aria-label="Mobil gezinme"
         className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#F7F8FA]/95 dark:bg-[#0D1117]/95 backdrop-blur-md border-t border-[#E4E7EC] dark:border-[#1E2733] pb-safe"
       >
-        <div className="grid grid-cols-5 h-[56px]">
+        <div className="grid grid-cols-6 h-[56px]">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = view === item.id;

@@ -1,0 +1,457 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Bookmark,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  Search,
+  Shuffle,
+  Trash2,
+  Volume2,
+  X,
+} from 'lucide-react';
+import {
+  CEFR_LEVELS,
+  ENTRY_TYPES,
+  ENTRY_TYPE_LABELS,
+  normalizeText,
+} from '../data/curriculum';
+import { speakEnglish } from '../lib/speech';
+import { AppSettings, CardProgress, CEFRLevel, EntryType, VocabEntry } from '../types';
+
+interface SavedViewedViewProps {
+  entries: VocabEntry[];
+  progress: Record<string, CardProgress>;
+  settings: AppSettings;
+  activeTab: 'saved' | 'viewed';
+  onChangeTab: (tab: 'saved' | 'viewed') => void;
+  onToggleFavorite: (id: string) => void;
+  onToggleViewed: (id: string) => void;
+  onClearAllViewed: () => void;
+  onStartRandomStudy: () => void;
+}
+
+export const SavedViewedView: React.FC<SavedViewedViewProps> = ({
+  entries,
+  progress,
+  settings,
+  activeTab,
+  onChangeTab,
+  onToggleFavorite,
+  onToggleViewed,
+  onClearAllViewed,
+  onStartRandomStudy,
+}) => {
+  const [query, setQuery] = useState('');
+  const [levelFilter, setLevelFilter] = useState<CEFRLevel | 'all'>('all');
+  const [typeFilter, setTypeFilter] = useState<EntryType | 'all'>('all');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [confirmClearViewed, setConfirmClearViewed] = useState(false);
+
+  const savedEntries = useMemo(
+    () => entries.filter((e) => !!progress[e.id]?.favorite),
+    [entries, progress]
+  );
+
+  const viewedEntries = useMemo(() => {
+    return entries
+      .filter((e) => !!progress[e.id]?.viewed)
+      .sort((a, b) => (progress[b.id]?.viewedAt || 0) - (progress[a.id]?.viewedAt || 0));
+  }, [entries, progress]);
+
+  const baseList = activeTab === 'saved' ? savedEntries : viewedEntries;
+
+  const filtered = useMemo(() => {
+    const q = normalizeText(query);
+    return baseList.filter((e) => {
+      if (levelFilter !== 'all' && e.level !== levelFilter) return false;
+      if (typeFilter !== 'all' && e.type !== typeFilter) return false;
+      if (q) {
+        const hay = normalizeText(
+          `${e.term} ${e.trMeaning} ${(e.altMeanings || []).join(' ')} ${e.enDefinition} ${e.exampleEn}`
+        );
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [baseList, levelFilter, query, typeFilter]);
+
+  const formatDate = (ts?: number | null) => {
+    if (!ts) return '';
+    try {
+      return new Intl.DateTimeFormat('tr-TR', {
+        day: 'numeric',
+        month: 'short',
+      }).format(new Date(ts));
+    } catch {
+      return '';
+    }
+  };
+
+  return (
+    <div className="space-y-6 animate-fade-in">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-semibold text-[#14181F] dark:text-[#EDF1F7]">
+            Listem
+          </h1>
+          <p className="text-xs text-[#526071] dark:text-[#94A3B8] mt-1">
+            Kaydettiğin ve görüldü olarak işaretlediğin kartlar rastgele kart yenilemede tekrar karşına çıkmaz.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onStartRandomStudy}
+          className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-lg bg-[#0F5C6E] text-white text-sm font-semibold hover:bg-[#0B4654] dark:bg-[#2F8FA4] dark:hover:bg-[#3FA3B8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Shuffle className="w-4 h-4" />
+          Rastgele Kart Çalış
+        </button>
+      </div>
+
+      {/* Saved / Viewed Tabs */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#EBEEF2] dark:bg-[#19212C] self-start">
+          <button
+            type="button"
+            onClick={() => {
+              onChangeTab('saved');
+              setConfirmClearViewed(false);
+            }}
+            className={`inline-flex items-center gap-2 min-h-[38px] px-4 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+              activeTab === 'saved'
+                ? 'bg-white dark:bg-[#273241] text-[#14181F] dark:text-[#EDF1F7] shadow-sm'
+                : 'text-[#526071] dark:text-[#94A3B8] hover:text-[#14181F] dark:hover:text-[#EDF1F7]'
+            }`}
+          >
+            <Bookmark className="w-3.5 h-3.5" fill={activeTab === 'saved' ? 'currentColor' : 'none'} />
+            <span>Kaydedilenler (Saved)</span>
+            <span className="font-mono tabular-nums text-[11px] opacity-80">{savedEntries.length}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onChangeTab('viewed');
+              setConfirmClearViewed(false);
+            }}
+            className={`inline-flex items-center gap-2 min-h-[38px] px-4 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+              activeTab === 'viewed'
+                ? 'bg-white dark:bg-[#273241] text-[#14181F] dark:text-[#EDF1F7] shadow-sm'
+                : 'text-[#526071] dark:text-[#94A3B8] hover:text-[#14181F] dark:hover:text-[#EDF1F7]'
+            }`}
+          >
+            <Eye className="w-3.5 h-3.5" />
+            <span>Görülenler (Viewed)</span>
+            <span className="font-mono tabular-nums text-[11px] opacity-80">{viewedEntries.length}</span>
+          </button>
+        </div>
+
+        {activeTab === 'viewed' && viewedEntries.length > 0 && (
+          confirmClearViewed ? (
+            <div className="inline-flex items-center gap-2">
+              <span className="text-xs text-[#526071] dark:text-[#94A3B8]">
+                Tüm görüldü işaretleri kalksın mı?
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  onClearAllViewed();
+                  setConfirmClearViewed(false);
+                }}
+                className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#B91C1C] text-white text-xs font-semibold cursor-pointer"
+              >
+                Evet, Temizle
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmClearViewed(false)}
+                className="min-h-[36px] px-2.5 text-xs text-[#526071] dark:text-[#94A3B8] cursor-pointer"
+              >
+                İptal
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmClearViewed(true)}
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-[#E5B8B8] dark:border-[#5C2B2B] text-xs font-medium text-[#991B1B] dark:text-[#FCA5A5] hover:bg-[#FEF2F2] dark:hover:bg-[#2A1414] cursor-pointer self-start sm:self-auto"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Görülenleri Temizle
+            </button>
+          )
+        )}
+      </div>
+
+      {/* Filters (shown when tab has entries) */}
+      {baseList.length > 0 && (
+        <div className="space-y-3">
+          <div className="relative">
+            <Search
+              className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B] dark:text-[#8E9CAD]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Bu listede kelime veya Türkçe anlam ara..."
+              className="w-full min-h-[44px] pl-10 pr-10 py-2 text-sm rounded-xl border border-[#D4DBE3] dark:border-[#2A3644] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] placeholder:text-[#7D8B9B] focus:border-[#0F5C6E] dark:focus:border-[#56B4C8] transition-colors"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg text-[#64748B] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] cursor-pointer"
+                aria-label="Aramayı temizle"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-0.5 p-1 rounded-lg bg-[#EBEEF2] dark:bg-[#19212C] overflow-x-auto no-scrollbar max-w-full">
+              <button
+                type="button"
+                onClick={() => setLevelFilter('all')}
+                className={`min-h-[32px] px-2.5 text-xs font-medium rounded-md cursor-pointer ${
+                  levelFilter === 'all'
+                    ? 'bg-white dark:bg-[#273241] text-[#14181F] dark:text-[#EDF1F7] shadow-sm'
+                    : 'text-[#526071] dark:text-[#94A3B8]'
+                }`}
+              >
+                Tümü
+              </button>
+              {CEFR_LEVELS.map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  onClick={() => setLevelFilter(l)}
+                  className={`min-h-[32px] px-2.5 font-mono text-xs font-medium rounded-md cursor-pointer ${
+                    levelFilter === l
+                      ? 'bg-white dark:bg-[#273241] text-[#14181F] dark:text-[#EDF1F7] shadow-sm'
+                      : 'text-[#526071] dark:text-[#94A3B8]'
+                  }`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+
+            <select
+              aria-label="Tür filtresi"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value as EntryType | 'all')}
+              className="min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-lg border border-[#D4DBE3] dark:border-[#2A3644] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7]"
+            >
+              <option value="all">Tüm türler</option>
+              {ENTRY_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {ENTRY_TYPE_LABELS[t]}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
+      {/* List or Empty State */}
+      {baseList.length === 0 ? (
+        <div className="text-center py-16 px-6 rounded-2xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-3">
+          <div className="w-11 h-11 rounded-full bg-[#F1F5F8] dark:bg-[#1E2733] text-[#526071] dark:text-[#94A3B8] mx-auto flex items-center justify-center">
+            {activeTab === 'saved' ? <Bookmark className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+          </div>
+          <h2 className="text-lg font-semibold text-[#14181F] dark:text-[#EDF1F7]">
+            {activeTab === 'saved'
+              ? 'Henüz kaydedilmiş kart yok'
+              : 'Henüz görüldü işaretlenmiş kart yok'}
+          </h2>
+          <p className="text-sm text-[#526071] dark:text-[#94A3B8] max-w-sm mx-auto">
+            {activeTab === 'saved'
+              ? 'Kart çalışırken veya sözlükte yer imi (Kaydet) simgesine basarak kartları buraya ekleyebilirsin.'
+              : 'Kart çalışırken göz (Viewed / Görüldü) düğmesine bastığında kartlar burada listelenir.'}
+          </p>
+          <button
+            type="button"
+            onClick={onStartRandomStudy}
+            className="mt-2 inline-flex items-center gap-2 min-h-[42px] px-5 py-2 rounded-lg bg-[#0F5C6E] text-white text-sm font-semibold hover:bg-[#0B4654] transition-colors cursor-pointer"
+          >
+            <Shuffle className="w-4 h-4" />
+            Rastgele Kartlara Başla
+          </button>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="text-center py-12 px-6 rounded-2xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-2">
+          <p className="text-sm font-medium text-[#14181F] dark:text-[#EDF1F7]">
+            Arama veya filtreyle eşleşen kart bulunamadı.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+              setLevelFilter('all');
+              setTypeFilter('all');
+            }}
+            className="text-xs font-medium text-[#0F5C6E] dark:text-[#66C2D6] cursor-pointer"
+          >
+            Filtreleri temizle
+          </button>
+        </div>
+      ) : (
+        <div className="rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] divide-y divide-[#EBEEF2] dark:divide-[#222C38] overflow-hidden">
+          {filtered.map((entry) => {
+            const p = progress[entry.id];
+            const isExpanded = expandedId === entry.id;
+            const dateStr = formatDate(p?.viewedAt);
+
+            return (
+              <div key={entry.id}>
+                <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 hover:bg-[#FAFBFD] dark:hover:bg-[#1B2430]">
+                  <button
+                    type="button"
+                    onClick={() => setExpandedId(isExpanded ? null : entry.id)}
+                    className="flex-1 min-w-0 text-left space-y-0.5 cursor-pointer"
+                  >
+                    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                      <span className="font-editorial text-lg font-semibold text-[#14181F] dark:text-[#EDF1F7]">
+                        {entry.term}
+                      </span>
+                      <span className="text-sm text-[#0F5C6E] dark:text-[#66C2D6]">
+                        {entry.trMeaning}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#64748B] dark:text-[#8E9CAD]">
+                      <span className="font-mono">{entry.level}</span>{' '}
+                      <span aria-hidden="true">·</span> {ENTRY_TYPE_LABELS[entry.type]}{' '}
+                      <span aria-hidden="true">·</span> {entry.topic}
+                      {activeTab === 'viewed' && dateStr ? (
+                        <>
+                          {' '}
+                          <span aria-hidden="true">·</span> {dateStr}
+                        </>
+                      ) : null}
+                    </p>
+                  </button>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        speakEnglish(entry.term, {
+                          accent: settings.accent,
+                          rate: settings.speechRate,
+                          gender: settings.voiceGender,
+                          voiceURI: settings.voiceURI,
+                        })
+                      }
+                      className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#EEF2F6] dark:hover:bg-[#253040] cursor-pointer"
+                      aria-label={`${entry.term} telaffuzu`}
+                    >
+                      <Volume2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onToggleViewed(entry.id)}
+                      className={`min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                        p?.viewed
+                          ? 'text-[#0F5C6E] dark:text-[#66C2D6] bg-[#E8F2F4]/70 dark:bg-[#142A32]'
+                          : 'text-[#526071] dark:text-[#94A3B8] hover:bg-[#EEF2F6] dark:hover:bg-[#253040]'
+                      }`}
+                      aria-label={p?.viewed ? 'Görüldü işaretini kaldır' : 'Görüldü olarak işaretle'}
+                      title={p?.viewed ? 'Görüldü işaretini kaldır' : 'Görüldü olarak işaretle'}
+                    >
+                      <Eye className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onToggleFavorite(entry.id)}
+                      className={`min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                        p?.favorite
+                          ? 'text-[#B45309] dark:text-[#FBBF24] bg-[#FEF3C7]/60 dark:bg-[#B45309]/20'
+                          : 'text-[#526071] dark:text-[#94A3B8] hover:bg-[#EEF2F6] dark:hover:bg-[#253040]'
+                      }`}
+                      aria-label={p?.favorite ? 'Kaydedilenlerden çıkar' : 'Kaydet'}
+                      title={p?.favorite ? 'Kaydedilenlerden çıkar' : 'Kaydet'}
+                    >
+                      <Bookmark className="w-4 h-4" fill={p?.favorite ? 'currentColor' : 'none'} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedId(isExpanded ? null : entry.id)}
+                      className="min-h-[38px] min-w-[34px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#EEF2F6] dark:hover:bg-[#253040] cursor-pointer"
+                      aria-label={isExpanded ? 'Detayı gizle' : 'Detayı aç'}
+                    >
+                      {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {isExpanded && (
+                  <div className="px-4 sm:px-5 pb-5 pt-2 bg-[#FAFBFD] dark:bg-[#131A22] space-y-3 border-t border-[#F0F2F5] dark:border-[#1E2733]">
+                    {entry.ipa && (
+                      <p className="font-mono text-xs text-[#64748B] dark:text-[#8E9CAD]">
+                        {entry.ipa} <span aria-hidden="true">·</span> {entry.partOfSpeech}
+                      </p>
+                    )}
+
+                    <p className="text-sm text-[#394654] dark:text-[#C5D0DC]">
+                      {entry.enDefinition}
+                    </p>
+
+                    {entry.altMeanings && entry.altMeanings.length > 0 && (
+                      <p className="text-xs text-[#526071] dark:text-[#94A3B8]">
+                        <span className="font-medium text-[#394654] dark:text-[#C5D0DC]">Diğer anlamlar:</span>{' '}
+                        {entry.altMeanings.join(', ')}
+                      </p>
+                    )}
+
+                    <div className="pt-2 space-y-1">
+                      <div className="flex items-start gap-2">
+                        <p className="text-sm text-[#14181F] dark:text-[#EDF1F7]">
+                          “{entry.exampleEn}”
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            speakEnglish(entry.exampleEn, {
+                              accent: settings.accent,
+                              rate: settings.speechRate,
+                              gender: settings.voiceGender,
+                              voiceURI: settings.voiceURI,
+                            })
+                          }
+                          className="min-h-[28px] min-w-[28px] flex items-center justify-center rounded text-[#64748B] hover:bg-[#E8EDF2] dark:hover:bg-[#222C38] shrink-0 cursor-pointer"
+                          aria-label="Örnek cümleyi dinle"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <p className="text-xs text-[#526071] dark:text-[#94A3B8]">{entry.exampleTr}</p>
+                    </div>
+
+                    {entry.usageNote && (
+                      <p className="text-xs text-[#7C4A03] dark:text-[#FCD34D] bg-[#FFFBEB] dark:bg-[#2A1E0A] px-3 py-2 rounded-lg">
+                        <strong>Not:</strong> {entry.usageNote}
+                      </p>
+                    )}
+
+                    {entry.related && entry.related.length > 0 && (
+                      <p className="text-xs text-[#526071] dark:text-[#94A3B8]">
+                        <span className="font-medium text-[#394654] dark:text-[#C5D0DC]">İlişkili:</span>{' '}
+                        {entry.related.join(' · ')}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};

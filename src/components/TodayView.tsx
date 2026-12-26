@@ -29,6 +29,7 @@ interface TodayViewProps {
   onBrowseType: (type: EntryType) => void;
   onToggleFavorite: (id: string) => void;
   onOpenQuiz: () => void;
+  onOpenSavedView: (tab: 'saved' | 'viewed') => void;
 }
 
 export const TodayView: React.FC<TodayViewProps> = ({
@@ -40,6 +41,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   onBrowseType,
   onToggleFavorite,
   onOpenQuiz,
+  onOpenSavedView,
 }) => {
   const now = Date.now();
   const todayKey = getTodayKey();
@@ -50,6 +52,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const newCount = entries.filter((e) => !progress[e.id] || progress[e.id].status === 'new').length;
   const masteredCount = entries.filter((e) => progress[e.id]?.status === 'mastered').length;
   const favoriteCount = entries.filter((e) => progress[e.id]?.favorite).length;
+  const viewedCount = entries.filter((e) => progress[e.id]?.viewed).length;
 
   const goalPct = Math.min(100, Math.round((todayStats.reviewed / Math.max(1, settings.dailyGoal)) * 100));
   const ringRadius = 38;
@@ -123,12 +126,30 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </span>
               <span className="text-xs text-[#526071] dark:text-[#94A3B8]">seri</span>
             </div>
-            <div className="flex items-baseline gap-1.5">
+            <button
+              type="button"
+              onClick={() => onOpenSavedView('saved')}
+              className="flex items-baseline gap-1.5 hover:text-[#0F5C6E] dark:hover:text-[#66C2D6] transition-colors cursor-pointer"
+            >
               <span className="font-mono font-medium tabular-nums text-[#14181F] dark:text-[#EDF1F7]">
                 {favoriteCount}
               </span>
-              <span className="text-xs text-[#526071] dark:text-[#94A3B8]">favori</span>
-            </div>
+              <span className="text-xs text-[#526071] dark:text-[#94A3B8] underline decoration-[#CBD5E1] dark:decoration-[#334155] underline-offset-4">
+                kaydedilen
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenSavedView('viewed')}
+              className="flex items-baseline gap-1.5 hover:text-[#0F5C6E] dark:hover:text-[#66C2D6] transition-colors cursor-pointer"
+            >
+              <span className="font-mono font-medium tabular-nums text-[#14181F] dark:text-[#EDF1F7]">
+                {viewedCount}
+              </span>
+              <span className="text-xs text-[#526071] dark:text-[#94A3B8] underline decoration-[#CBD5E1] dark:decoration-[#334155] underline-offset-4">
+                görülen
+              </span>
+            </button>
           </div>
         </div>
 

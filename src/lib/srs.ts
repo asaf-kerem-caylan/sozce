@@ -16,6 +16,8 @@ export function createInitialProgress(entryId: string): CardProgress {
     correctCount: 0,
     wrongCount: 0,
     favorite: false,
+    viewed: false,
+    viewedAt: null,
   };
 }
 
