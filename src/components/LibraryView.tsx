@@ -8,7 +8,7 @@ import {
   TOPICS,
 } from '../data/curriculum';
 import { speakEnglish } from '../lib/speech';
-import { AppSettings, CardProgress, CEFRLevel, EntryType, VocabEntry } from '../types';
+import { AppSettings, CardBucket, CardProgress, CEFRLevel, EntryType, VocabEntry } from '../types';
 
 interface LibraryViewProps {
   entries: VocabEntry[];
@@ -17,6 +17,7 @@ interface LibraryViewProps {
   initialTypeFilter?: EntryType | 'all';
   onToggleFavorite: (id: string) => void;
   onToggleViewed: (id: string) => void;
+  onSetBucket?: (id: string, bucket: CardBucket | null) => void;
   onMarkStatus: (id: string, status: 'mastered' | 'new') => void;
   onOpenNewModal: () => void;
   onEditEntry: (entry: VocabEntry) => void;
@@ -37,6 +38,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   initialTypeFilter = 'all',
   onToggleFavorite,
   onToggleViewed,
+  onSetBucket,
   onMarkStatus,
   onOpenNewModal,
   onEditEntry,
@@ -374,15 +376,30 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     )}
 
                     <div className="flex flex-wrap items-center gap-2 pt-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onMarkStatus(entry.id, p?.status === 'mastered' ? 'new' : 'mastered')
-                        }
-                        className="min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] transition-colors cursor-pointer"
-                      >
-                        {p?.status === 'mastered' ? 'Yeni Olarak Sıfırla' : 'Ustalaşıldı İşaretle'}
-                      </button>
+                      {onSetBucket &&
+                        (
+                          [
+                            { id: 'to_study' as const, label: 'Çalışılacak' },
+                            { id: 'to_review' as const, label: 'Tekrar Edilecek' },
+                            { id: 'known' as const, label: 'Biliyorum' },
+                          ] as const
+                        ).map((opt) => {
+                          const active = p?.bucket === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => onSetBucket(entry.id, active ? null : opt.id)}
+                              className={`min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                                active
+                                  ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#3674DE] dark:text-[#9AC2FC]'
+                                  : 'border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
 
                       {entry.isCustom && (
                         <>

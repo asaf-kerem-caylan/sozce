@@ -6,7 +6,9 @@ export type ReviewRating = 1 | 2 | 3 | 4; // 1: Tekrar, 2: Zor, 3: İyi, 4: Kola
 
 export type CardStatus = 'new' | 'learning' | 'review' | 'mastered';
 
-export type AppView = 'today' | 'study' | 'library' | 'quiz' | 'saved' | 'progress';
+export type CardBucket = 'to_study' | 'to_review' | 'known';
+
+export type AppView = 'home' | 'lists' | 'library' | 'settings';
 
 export type QuizMode = 'mcq-en-tr' | 'mcq-tr-en' | 'cloze' | 'match';
 
@@ -46,6 +48,8 @@ export interface CardProgress {
   favorite: boolean;
   viewed?: boolean;
   viewedAt?: number | null;
+  bucket?: CardBucket | null;
+  bucketAt?: number | null;
 }
 
 export interface DailyActivity {
@@ -67,6 +71,8 @@ export interface AppSettings {
   voiceURI?: string;
   autoPronounce: boolean;
   quizUpdatesSrs: boolean;
+  randomLevels?: CEFRLevel[];
+  randomTypes?: EntryType[];
 }
 
 export interface BackupPayload {

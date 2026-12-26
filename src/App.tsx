@@ -1,59 +1,59 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BarChart3, BookmarkCheck, BookOpen, HelpCircle, Home, Layers, Moon, Plus, Sun } from 'lucide-react';
+import {
+  BookOpen,
+  ListChecks,
+  Moon,
+  Plus,
+  Settings,
+  Shuffle,
+  Sun,
+} from 'lucide-react';
 import { BUILT_IN_ENTRIES } from './data/curriculum';
-import { calculateNextReview, createInitialProgress, getTodayKey } from './lib/srs';
+import { createInitialProgress } from './lib/srs';
 import { DEFAULT_SETTINGS, loadPersistedState, saveKey } from './lib/storage';
 import {
   AppSettings,
   AppView,
   BackupPayload,
+  CardBucket,
   CardProgress,
   CEFRLevel,
   DailyActivity,
   EntryType,
-  ReviewRating,
-  StudyDeckMode,
   VocabEntry,
 } from './types';
+import { BucketsView } from './components/BucketsView';
 import { EntryModal } from './components/EntryModal';
+import { HomeRandomView } from './components/HomeRandomView';
 import { LibraryView } from './components/LibraryView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { ProgressView } from './components/ProgressView';
-import { QuizView } from './components/QuizView';
-import { SavedViewedView } from './components/SavedViewedView';
-import { StudyView } from './components/StudyView';
-import { TodayView } from './components/TodayView';
 
-const NAV_ITEMS: { id: AppView; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'today', label: 'Bugün', icon: Home },
-  { id: 'study', label: 'Çalış', icon: Layers },
+const NAV_ITEMS: {
+  id: AppView;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'home', label: 'Keşfet', icon: Shuffle },
+  { id: 'lists', label: 'Listeler', icon: ListChecks },
   { id: 'library', label: 'Sözlük', icon: BookOpen },
-  { id: 'quiz', label: 'Quiz', icon: HelpCircle },
-  { id: 'saved', label: 'Listem', icon: BookmarkCheck },
-  { id: 'progress', label: 'İlerleme', icon: BarChart3 },
+  { id: 'settings', label: 'Ayarlar', icon: Settings },
 ];
 
 export default function App() {
   const [hydrated, setHydrated] = useState(false);
-  const [view, setView] = useState<AppView>('today');
+  const [view, setView] = useState<AppView>('home');
+  const [listTab, setListTab] = useState<CardBucket>('to_study');
 
   const [progress, setProgress] = useState<Record<string, CardProgress>>({});
   const [customEntries, setCustomEntries] = useState<VocabEntry[]>([]);
   const [activity, setActivity] = useState<Record<string, DailyActivity>>({});
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
 
-  // Navigation filter states passed to Study / Library views
-  const [studyMode, setStudyMode] = useState<StudyDeckMode>('due');
-  const [studyLevel, setStudyLevel] = useState<CEFRLevel | 'all'>('all');
-  const [studyType, setStudyType] = useState<EntryType | 'all'>('all');
-  const [libraryTypeFilter, setLibraryTypeFilter] = useState<EntryType | 'all'>('all');
-  const [savedTab, setSavedTab] = useState<'saved' | 'viewed'>('saved');
-
-  // Custom entry modal state
   const [modalOpen, setModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<VocabEntry | null>(null);
 
-  // Initial load from IndexedDB / localStorage
+  // Load persisted data from IndexedDB / localStorage
   useEffect(() => {
     let active = true;
     loadPersistedState().then((state) => {
@@ -86,7 +86,6 @@ export default function App() {
 
   const isDarkMode = settings.theme === 'dark' || (settings.theme === 'system' && systemDark);
 
-  // Keep <html class="dark">, color-scheme, and theme-color synced
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', isDarkMode);
@@ -109,30 +108,43 @@ export default function App() {
     });
   }, []);
 
-  const handleRateCard = useCallback((entryId: string, rating: ReviewRating) => {
-    const now = Date.now();
-    const todayKey = getTodayKey();
-    let wasNew = false;
+  const handleChangeRandomLevels = useCallback(
+    (levels: CEFRLevel[]) => {
+      handleUpdateSettings({ randomLevels: levels });
+    },
+    [handleUpdateSettings]
+  );
 
+  const handleChangeRandomTypes = useCallback(
+    (types: EntryType[]) => {
+      handleUpdateSettings({ randomTypes: types });
+    },
+    [handleUpdateSettings]
+  );
+
+  const handleSetBucket = useCallback((entryId: string, bucket: CardBucket | null) => {
     setProgress((prev) => {
-      const existing = prev[entryId];
-      wasNew = !existing || existing.status === 'new';
-      const updated = calculateNextReview(existing, entryId, rating, now);
-      const next = { ...prev, [entryId]: updated };
+      const current = prev[entryId] || createInitialProgress(entryId);
+      const next = {
+        ...prev,
+        [entryId]: {
+          ...current,
+          bucket,
+          bucketAt: bucket ? Date.now() : null,
+        },
+      };
       saveKey('progress', next);
       return next;
     });
+  }, []);
 
-    setActivity((prev) => {
-      const existing = prev[todayKey] || { date: todayKey, reviewed: 0, correct: 0, newLearned: 0 };
-      const updated: DailyActivity = {
-        date: todayKey,
-        reviewed: existing.reviewed + 1,
-        correct: existing.correct + (rating >= 2 ? 1 : 0),
-        newLearned: existing.newLearned + (wasNew ? 1 : 0),
-      };
-      const next = { ...prev, [todayKey]: updated };
-      saveKey('activity', next);
+  const handleClearBucket = useCallback((bucket: CardBucket) => {
+    setProgress((prev) => {
+      const next: Record<string, CardProgress> = {};
+      for (const [id, p] of Object.entries(prev)) {
+        next[id] = p.bucket === bucket ? { ...p, bucket: null, bucketAt: null } : p;
+      }
+      saveKey('progress', next);
       return next;
     });
   }, []);
@@ -166,17 +178,6 @@ export default function App() {
     });
   }, []);
 
-  const handleClearAllViewed = useCallback(() => {
-    setProgress((prev) => {
-      const next: Record<string, CardProgress> = {};
-      for (const [id, p] of Object.entries(prev)) {
-        next[id] = p.viewed ? { ...p, viewed: false, viewedAt: null } : p;
-      }
-      saveKey('progress', next);
-      return next;
-    });
-  }, []);
-
   const handleMarkStatus = useCallback((entryId: string, status: 'mastered' | 'new') => {
     const now = Date.now();
     setProgress((prev) => {
@@ -190,6 +191,8 @@ export default function App() {
               repetition: Math.max(4, current.repetition),
               nextReview: now + 30 * 24 * 60 * 60 * 1000,
               lastReviewed: now,
+              bucket: 'known',
+              bucketAt: now,
             }
           : {
               ...createInitialProgress(entryId),
@@ -297,25 +300,9 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
-  const handleStartStudy = (opts: {
-    mode?: StudyDeckMode;
-    level?: CEFRLevel | 'all';
-    type?: EntryType | 'all';
-  }) => {
-    if (opts.mode) setStudyMode(opts.mode);
-    if (opts.level) setStudyLevel(opts.level);
-    if (opts.type) setStudyType(opts.type);
-    navigate('study');
-  };
-
-  const handleBrowseType = (type: EntryType) => {
-    setLibraryTypeFilter(type);
-    navigate('library');
-  };
-
-  const handleOpenSavedView = (tab: 'saved' | 'viewed') => {
-    setSavedTab(tab);
-    navigate('saved');
+  const handleOpenLists = (tab: CardBucket) => {
+    setListTab(tab);
+    navigate('lists');
   };
 
   const openNewCardModal = () => {
@@ -330,22 +317,20 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F8FA] text-[#14181F] dark:bg-[#0D1117] dark:text-[#EDF1F7]">
-      {/* Top Bar — Strict 3-Zone Contract on Desktop, Compact 52px on Mobile */}
+      {/* Simple 3-Zone Header */}
       <header className="sticky top-0 z-30 h-[52px] md:h-[64px] bg-[#F7F8FA]/92 dark:bg-[#0D1117]/92 backdrop-blur-md border-b border-[#E4E7EC] dark:border-[#1E2733] pt-safe">
-        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-8">
-          {/* Zone 1: Single text element wordmark */}
+        <div className="max-w-5xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-6">
           <button
             type="button"
-            onClick={() => navigate('today')}
+            onClick={() => navigate('home')}
             className="font-editorial text-xl font-bold tracking-tight text-[#14181F] dark:text-[#EDF1F7] whitespace-nowrap shrink-0 cursor-pointer"
           >
             Sözce
           </button>
 
-          {/* Zone 2: 5 concise single-line nav links */}
           <nav
             aria-label="Ana gezinme"
-            className="hidden md:flex items-center gap-7 text-sm font-medium"
+            className="hidden md:flex items-center gap-8 text-sm font-medium"
           >
             {NAV_ITEMS.map((item) => {
               const active = view === item.id;
@@ -353,13 +338,10 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => {
-                    if (item.id === 'library') setLibraryTypeFilter('all');
-                    navigate(item.id);
-                  }}
+                  onClick={() => navigate(item.id)}
                   className={`relative py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'text-[#3674DE] dark:text-[#85B4FB]'
+                      ? 'text-[#357ABD] dark:text-[#85B4FB]'
                       : 'text-[#526071] dark:text-[#94A3B8] hover:text-[#14181F] dark:hover:text-[#EDF1F7]'
                   }`}
                 >
@@ -372,7 +354,6 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Quick theme toggle + primary action */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -390,7 +371,7 @@ export default function App() {
             <button
               type="button"
               onClick={openNewCardModal}
-              className="inline-flex items-center gap-1.5 min-h-[36px] md:min-h-[38px] px-3.5 md:px-4 py-1.5 rounded-lg bg-[#4F8FF7] text-white text-xs font-semibold hover:bg-[#3674DE] dark:bg-[#4F8FF7] dark:hover:bg-[#649FF9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[36px] md:min-h-[38px] px-3.5 md:px-4 py-1.5 rounded-lg bg-[#4F8FF7] text-white text-xs font-semibold hover:bg-[#3674DE] dark:hover:bg-[#649FF9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Kart Ekle</span>
@@ -400,69 +381,44 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-24 md:pb-16">
+      <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-24 md:pb-16">
         {!hydrated ? (
           <div className="py-24 text-center text-sm text-[#64748B] dark:text-[#8E9CAD]">
             Yerel kütüphane hazırlanıyor...
           </div>
-        ) : view === 'today' ? (
-          <TodayView
+        ) : view === 'home' ? (
+          <HomeRandomView
             entries={allEntries}
             progress={progress}
-            activity={activity}
             settings={settings}
-            onStartStudy={handleStartStudy}
-            onBrowseType={handleBrowseType}
-            onToggleFavorite={handleToggleFavorite}
-            onOpenQuiz={() => navigate('quiz')}
-            onOpenSavedView={handleOpenSavedView}
+            onChangeRandomLevels={handleChangeRandomLevels}
+            onChangeRandomTypes={handleChangeRandomTypes}
+            onSetBucket={handleSetBucket}
+            onOpenLists={handleOpenLists}
           />
-        ) : view === 'study' ? (
-          <StudyView
+        ) : view === 'lists' ? (
+          <BucketsView
             entries={allEntries}
             progress={progress}
             settings={settings}
-            deckMode={studyMode}
-            levelFilter={studyLevel}
-            typeFilter={studyType}
-            onChangeDeckMode={setStudyMode}
-            onChangeLevel={setStudyLevel}
-            onChangeType={setStudyType}
-            onRateCard={handleRateCard}
-            onToggleFavorite={handleToggleFavorite}
-            onToggleViewed={handleToggleViewed}
-            onOpenSavedView={handleOpenSavedView}
+            activeTab={listTab}
+            onChangeTab={setListTab}
+            onSetBucket={handleSetBucket}
+            onClearBucket={handleClearBucket}
+            onGoHome={() => navigate('home')}
           />
         ) : view === 'library' ? (
           <LibraryView
             entries={allEntries}
             progress={progress}
             settings={settings}
-            initialTypeFilter={libraryTypeFilter}
             onToggleFavorite={handleToggleFavorite}
             onToggleViewed={handleToggleViewed}
+            onSetBucket={handleSetBucket}
             onMarkStatus={handleMarkStatus}
             onOpenNewModal={openNewCardModal}
             onEditEntry={openEditCardModal}
             onDeleteEntry={handleDeleteEntry}
-          />
-        ) : view === 'quiz' ? (
-          <QuizView
-            entries={allEntries}
-            settings={settings}
-            onRateCard={handleRateCard}
-          />
-        ) : view === 'saved' ? (
-          <SavedViewedView
-            entries={allEntries}
-            progress={progress}
-            settings={settings}
-            activeTab={savedTab}
-            onChangeTab={setSavedTab}
-            onToggleFavorite={handleToggleFavorite}
-            onToggleViewed={handleToggleViewed}
-            onClearAllViewed={handleClearAllViewed}
-            onStartRandomStudy={() => handleStartStudy({ mode: 'random', level: 'all', type: 'all' })}
           />
         ) : (
           <ProgressView
@@ -480,18 +436,18 @@ export default function App() {
 
       {/* Quiet Desktop Footer */}
       <footer className="hidden md:block border-t border-[#E4E7EC] dark:border-[#1E2733] py-6">
-        <div className="max-w-6xl mx-auto px-6 flex items-center justify-between text-xs text-[#64748B] dark:text-[#8E9CAD]">
+        <div className="max-w-5xl mx-auto px-6 flex items-center justify-between text-xs text-[#64748B] dark:text-[#8E9CAD]">
           <span>Sözce — Çevrimdışı öncelikli İngilizce–Türkçe çalışma defteri</span>
           <span>Veriler yalnızca bu cihazda saklanır</span>
         </div>
       </footer>
 
-      {/* Mobile Bottom Tab Bar (56px, combined with 52px header = 108px <= 15% of mobile viewport) */}
+      {/* Roomy 4-Tab Mobile Bottom Bar */}
       <nav
         aria-label="Mobil gezinme"
         className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#F7F8FA]/95 dark:bg-[#0D1117]/95 backdrop-blur-md border-t border-[#E4E7EC] dark:border-[#1E2733] pb-safe"
       >
-        <div className="grid grid-cols-6 h-[56px]">
+        <div className="grid grid-cols-4 h-[56px]">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = view === item.id;
@@ -499,13 +455,10 @@ export default function App() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => {
-                  if (item.id === 'library') setLibraryTypeFilter('all');
-                  navigate(item.id);
-                }}
-                className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors cursor-pointer ${
+                onClick={() => navigate(item.id)}
+                className={`flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors cursor-pointer ${
                   active
-                    ? 'text-[#3674DE] dark:text-[#85B4FB]'
+                    ? 'text-[#357ABD] dark:text-[#85B4FB]'
                     : 'text-[#64748B] dark:text-[#8E9CAD]'
                 }`}
               >
@@ -519,10 +472,8 @@ export default function App() {
         </div>
       </nav>
 
-      {/* Non-intrusive offline indicator */}
       <OfflineIndicator />
 
-      {/* Custom card creation/editing modal */}
       <EntryModal
         open={modalOpen}
         initialEntry={editingEntry}

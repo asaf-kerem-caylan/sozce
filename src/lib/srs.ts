@@ -18,6 +18,8 @@ export function createInitialProgress(entryId: string): CardProgress {
     favorite: false,
     viewed: false,
     viewedAt: null,
+    bucket: null,
+    bucketAt: null,
   };
 }
 
