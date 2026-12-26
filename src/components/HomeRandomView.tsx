@@ -300,7 +300,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
   return (
     <div className="max-w-2xl mx-auto space-y-5 animate-fade-in">
       {/* Level & Type Checkboxes Panel */}
-      <section className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-4">
+      <section className="p-3 sm:p-5 rounded-2xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-4">
         {/* Levels */}
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -321,7 +321,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+          <div className="grid grid-cols-6 gap-1 sm:gap-2">
             {CEFR_LEVELS.map((lvl) => {
               const checked = selectedLevels.includes(lvl);
               const leftInLevel = entries.filter(
@@ -330,22 +330,22 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
               return (
                 <label
                   key={lvl}
-                  className={`flex flex-col items-center justify-between gap-1 min-h-[52px] px-2 py-2 rounded-xl border text-center cursor-pointer transition-colors select-none ${
+                  className={`flex flex-col items-center justify-between gap-1 min-h-[50px] px-0.5 sm:px-2 py-2 rounded-xl border text-center cursor-pointer transition-colors select-none ${
                     checked
                       ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#14181F] dark:text-[#EDF1F7]'
                       : 'border-[#DCE2E9] dark:border-[#242F3D] bg-[#FAFBFD] dark:bg-[#121820] text-[#526071] dark:text-[#94A3B8] hover:border-[#9FBFF5]'
                   }`}
                 >
-                  <span className="inline-flex items-center justify-center gap-1.5">
+                  <span className="inline-flex items-center justify-center gap-0.5 sm:gap-1.5">
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => handleToggleLevel(lvl)}
                       className="w-3.5 h-3.5 sm:w-4 sm:h-4 accent-[#4F8FF7] rounded cursor-pointer shrink-0"
                     />
-                    <span className="font-mono text-xs font-semibold leading-none">{lvl}</span>
+                    <span className="font-mono text-[11px] sm:text-xs font-semibold leading-none">{lvl}</span>
                   </span>
-                  <span className="font-mono text-[11px] tabular-nums opacity-75 leading-none">
+                  <span className="font-mono text-[10px] sm:text-[11px] tabular-nums opacity-75 leading-none">
                     {leftInLevel}
                   </span>
                 </label>

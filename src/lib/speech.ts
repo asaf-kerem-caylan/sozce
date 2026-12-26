@@ -95,12 +95,16 @@ export function isSpeechSupported(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
 }
 
+function normalizeLangTag(lang: string): string {
+  return (lang || '').toLowerCase().replace(/_/g, '-');
+}
+
 export function getEnglishVoices(): SpeechSynthesisVoice[] {
   if (!isSpeechSupported()) return [];
   try {
     return window.speechSynthesis
       .getVoices()
-      .filter((v) => v.lang.toLowerCase().startsWith('en'));
+      .filter((v) => normalizeLangTag(v.lang).startsWith('en'));
   } catch {
     return [];
   }
@@ -120,17 +124,21 @@ export function pickBestVoice(
     if (manual) return { voice: manual, matchedGender: true };
   }
 
-  const targetLang = accent.toLowerCase();
+  const targetLang = normalizeLangTag(accent);
+
+  // Filter strictly to the chosen accent first so gender preference never forces the wrong accent
+  const accentMatches = enVoices.filter((v) => normalizeLangTag(v.lang) === targetLang);
+  const pool = accentMatches.length > 0 ? accentMatches : enVoices;
 
   const scoreVoice = (v: SpeechSynthesisVoice): number => {
     let score = 0;
-    const lang = v.lang.toLowerCase();
+    const lang = normalizeLangTag(v.lang);
     const name = v.name.toLowerCase();
 
     if (lang === targetLang) score += 20;
     else if (lang.startsWith(targetLang.split('-')[0])) score += 5;
 
-    // Slight quality preference for common clear neural/natural system voices
+    // Prefer clearer neural/enhanced/Google system voices
     if (name.includes('natural') || name.includes('enhanced') || name.includes('premium')) score += 8;
     if (name.includes('google')) score += 6;
     if (v.localService) score += 2;
@@ -146,7 +154,7 @@ export function pickBestVoice(
     return score;
   };
 
-  const ranked = [...enVoices].sort((a, b) => scoreVoice(b) - scoreVoice(a));
+  const ranked = [...pool].sort((a, b) => scoreVoice(b) - scoreVoice(a));
   const best = ranked[0];
   const matchedGender =
     gender === 'auto'
