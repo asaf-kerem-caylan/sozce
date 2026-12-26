@@ -298,122 +298,87 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
   const selectedTypeSet = useMemo(() => new Set<EntryType>(selectedTypes), [selectedTypes]);
 
   return (
-    <div className="max-w-2xl mx-auto space-y-5 animate-fade-in">
-      {/* Level & Type Checkboxes Panel */}
-      <section className="p-3 sm:p-5 rounded-2xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-4">
+    <div className="w-full max-w-2xl mx-auto space-y-2 sm:space-y-3 animate-fade-in">
+      {/* Compact Level & Type Checkboxes Panel */}
+      <section className="w-full p-1.5 sm:p-3 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-1.5 sm:space-y-2">
         {/* Levels */}
-        <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-baseline gap-2">
-              <h1 className="text-sm sm:text-base font-semibold text-[#14181F] dark:text-[#EDF1F7]">
-                Seviyeler
-              </h1>
-              <span className="font-mono text-xs tabular-nums text-[#526071] dark:text-[#94A3B8]">
-                Kalan: {eligibleEntries.length}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => onChangeRandomLevels(allLevelsChecked ? [] : [...CEFR_LEVELS])}
-              className="text-xs font-medium text-[#357ABD] dark:text-[#85B4FB] hover:underline cursor-pointer"
-            >
-              {allLevelsChecked ? 'Tümünü kaldır' : 'Tümünü seç'}
-            </button>
-          </div>
-
-          <div className="grid grid-cols-6 gap-1 sm:gap-2">
-            {CEFR_LEVELS.map((lvl) => {
-              const checked = selectedLevels.includes(lvl);
-              const leftInLevel = entries.filter(
-                (e) => e.level === lvl && selectedTypeSet.has(e.type) && !progress[e.id]?.bucket
-              ).length;
-              return (
-                <label
-                  key={lvl}
-                  className={`flex flex-col items-center justify-between gap-1 min-h-[50px] px-0.5 sm:px-2 py-2 rounded-xl border text-center cursor-pointer transition-colors select-none ${
-                    checked
-                      ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#14181F] dark:text-[#EDF1F7]'
-                      : 'border-[#DCE2E9] dark:border-[#242F3D] bg-[#FAFBFD] dark:bg-[#121820] text-[#526071] dark:text-[#94A3B8] hover:border-[#9FBFF5]'
-                  }`}
-                >
-                  <span className="inline-flex items-center justify-center gap-0.5 sm:gap-1.5">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => handleToggleLevel(lvl)}
-                      className="w-3.5 h-3.5 sm:w-4 sm:h-4 accent-[#4F8FF7] rounded cursor-pointer shrink-0"
-                    />
-                    <span className="font-mono text-[11px] sm:text-xs font-semibold leading-none">{lvl}</span>
-                  </span>
-                  <span className="font-mono text-[10px] sm:text-[11px] tabular-nums opacity-75 leading-none">
-                    {leftInLevel}
-                  </span>
-                </label>
-              );
-            })}
-          </div>
+        <div className="grid w-full grid-cols-6 gap-1 sm:gap-2">
+          {CEFR_LEVELS.map((lvl) => {
+            const checked = selectedLevels.includes(lvl);
+            const leftInLevel = entries.filter(
+              (e) => e.level === lvl && selectedTypeSet.has(e.type) && !progress[e.id]?.bucket
+            ).length;
+            return (
+              <label
+                key={lvl}
+                className={`flex flex-col items-center justify-center gap-0.5 w-full min-w-0 overflow-hidden min-h-[44px] px-0.5 sm:px-2 py-1.5 rounded-lg border text-center cursor-pointer transition-colors select-none ${
+                  checked
+                    ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#14181F] dark:text-[#EDF1F7]'
+                    : 'border-[#DCE2E9] dark:border-[#242F3D] bg-[#FAFBFD] dark:bg-[#121820] text-[#526071] dark:text-[#94A3B8] hover:border-[#9FBFF5]'
+                }`}
+              >
+                <span className="inline-flex items-center justify-center gap-0.5 sm:gap-1.5 max-w-full">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => handleToggleLevel(lvl)}
+                    className="w-3.5 h-3.5 sm:w-4 sm:h-4 accent-[#4F8FF7] rounded cursor-pointer shrink-0"
+                  />
+                  <span className="font-mono text-[11px] sm:text-xs font-semibold leading-none">{lvl}</span>
+                </span>
+                <span className="font-mono text-[10px] sm:text-[11px] tabular-nums opacity-75 leading-none min-w-[3ch] text-center">
+                  {leftInLevel}
+                </span>
+              </label>
+            );
+          })}
         </div>
 
         {/* Types */}
-        <div className="pt-3 border-t border-[#EBEEF2] dark:border-[#222C38] space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm sm:text-base font-semibold text-[#14181F] dark:text-[#EDF1F7]">
-              Türler
-            </h2>
-            <button
-              type="button"
-              onClick={() => onChangeRandomTypes(allTypesChecked ? [] : [...ENTRY_TYPES])}
-              className="text-xs font-medium text-[#5458C8] dark:text-[#A5B4FC] hover:underline cursor-pointer"
-            >
-              {allTypesChecked ? 'Tümünü kaldır' : 'Tümünü seç'}
-            </button>
-          </div>
-
-          <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
-            {ENTRY_TYPES.map((t) => {
-              const checked = selectedTypes.includes(t);
-              const leftInType = entries.filter(
-                (e) => e.type === t && selectedLevelSet.has(e.level) && !progress[e.id]?.bucket
-              ).length;
-              const shortLabel = t === 'phrasal' ? 'Phrasal' : ENTRY_TYPE_LABELS[t];
-              return (
-                <label
-                  key={t}
-                  className={`flex flex-col items-center justify-between gap-1.5 min-h-[54px] px-1 sm:px-2.5 py-2 rounded-xl border text-center cursor-pointer transition-colors select-none ${
-                    checked
-                      ? 'border-[#6366F1]/70 dark:border-[#818CF8]/70 bg-[#F0F1FE] dark:bg-[#1C213B] text-[#1E2144] dark:text-[#EEF0FF]'
-                      : 'border-[#DCE2E9] dark:border-[#242F3D] bg-[#FAFBFD] dark:bg-[#121820] text-[#526071] dark:text-[#94A3B8] hover:border-[#C7D2FE]'
-                  }`}
-                >
-                  <span className="text-[10.5px] sm:text-xs font-medium leading-none whitespace-nowrap">
-                    <span className="sm:hidden">{shortLabel}</span>
-                    <span className="hidden sm:inline">{ENTRY_TYPE_LABELS[t]}</span>
+        <div className="grid w-full grid-cols-5 gap-1 sm:gap-2">
+          {ENTRY_TYPES.map((t) => {
+            const checked = selectedTypes.includes(t);
+            const leftInType = entries.filter(
+              (e) => e.type === t && selectedLevelSet.has(e.level) && !progress[e.id]?.bucket
+            ).length;
+            const shortLabel = t === 'phrasal' ? 'Phrasal' : ENTRY_TYPE_LABELS[t];
+            return (
+              <label
+                key={t}
+                className={`flex flex-col items-center justify-center gap-1 w-full min-w-0 overflow-hidden min-h-[46px] px-0.5 sm:px-2 py-1.5 rounded-lg border text-center cursor-pointer transition-colors select-none ${
+                  checked
+                    ? 'border-[#6366F1]/70 dark:border-[#818CF8]/70 bg-[#F0F1FE] dark:bg-[#1C213B] text-[#1E2144] dark:text-[#EEF0FF]'
+                    : 'border-[#DCE2E9] dark:border-[#242F3D] bg-[#FAFBFD] dark:bg-[#121820] text-[#526071] dark:text-[#94A3B8] hover:border-[#C7D2FE]'
+                }`}
+              >
+                <span className="text-[10.5px] sm:text-xs font-medium leading-none whitespace-nowrap max-w-full truncate">
+                  <span className="sm:hidden">{shortLabel}</span>
+                  <span className="hidden sm:inline">{ENTRY_TYPE_LABELS[t]}</span>
+                </span>
+                <span className="inline-flex items-center justify-center gap-1 max-w-full">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => handleToggleType(t)}
+                    className="w-3.5 h-3.5 sm:w-4 sm:h-4 accent-[#6366F1] rounded cursor-pointer shrink-0"
+                  />
+                  <span className="font-mono text-[10px] sm:text-[11px] tabular-nums opacity-75 leading-none min-w-[3ch] text-left">
+                    {leftInType}
                   </span>
-                  <span className="inline-flex items-center justify-center gap-1">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => handleToggleType(t)}
-                      className="w-3.5 h-3.5 sm:w-4 sm:h-4 accent-[#6366F1] rounded cursor-pointer shrink-0"
-                    />
-                    <span className="font-mono text-[10.5px] sm:text-[11px] tabular-nums opacity-75">
-                      {leftInType}
-                    </span>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
+                </span>
+              </label>
+            );
+          })}
         </div>
       </section>
 
       {/* Main Random Card Stage */}
       {selectedLevels.length === 0 || selectedTypes.length === 0 ? (
-        <div className="text-center py-16 px-6 rounded-2xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-4">
-          <h2 className="text-xl font-semibold text-[#14181F] dark:text-[#EDF1F7]">
+        <div className="flex flex-col items-center justify-center text-center min-h-[268px] sm:min-h-[340px] py-10 px-4 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-3">
+          <h2 className="text-lg font-semibold text-[#14181F] dark:text-[#EDF1F7]">
             {selectedLevels.length === 0 ? 'En az bir seviye seçin' : 'En az bir tür seçin'}
           </h2>
-          <p className="text-sm text-[#526071] dark:text-[#94A3B8] max-w-sm mx-auto">
+          <p className="text-xs sm:text-sm text-[#526071] dark:text-[#94A3B8] max-w-sm mx-auto">
             Yukarıdaki kutucuklardan rastgele kart görmek istediğiniz seviye ve türleri işaretleyin.
           </p>
           <button
@@ -422,23 +387,23 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
               if (selectedLevels.length === 0) onChangeRandomLevels([...CEFR_LEVELS]);
               if (selectedTypes.length === 0) onChangeRandomTypes([...ENTRY_TYPES]);
             }}
-            className="min-h-[42px] px-5 py-2 rounded-xl bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] transition-colors cursor-pointer"
+            className="min-h-[40px] px-5 py-2 rounded-xl bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] transition-colors cursor-pointer"
           >
             {selectedLevels.length === 0 ? 'Tüm Seviyeleri Seç' : 'Tüm Türleri Seç'}
           </button>
         </div>
       ) : !activeEntry ? (
-        <div className="text-center py-16 px-6 rounded-2xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-4">
-          <div className="w-12 h-12 rounded-full bg-[#ECFDF5] dark:bg-[#0F291E] text-[#059669] dark:text-[#6EE7B7] mx-auto flex items-center justify-center">
+        <div className="flex flex-col items-center justify-center text-center min-h-[268px] sm:min-h-[340px] py-10 px-4 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-3">
+          <div className="w-11 h-11 rounded-full bg-[#ECFDF5] dark:bg-[#0F291E] text-[#059669] dark:text-[#6EE7B7] mx-auto flex items-center justify-center">
             <CheckCircle2 className="w-6 h-6" />
           </div>
-          <h2 className="text-xl font-semibold text-[#14181F] dark:text-[#EDF1F7]">
+          <h2 className="text-lg font-semibold text-[#14181F] dark:text-[#EDF1F7]">
             Seçili filtrelerde kart kalmadı
           </h2>
-          <p className="text-sm text-[#526071] dark:text-[#94A3B8] max-w-sm mx-auto">
+          <p className="text-xs sm:text-sm text-[#526071] dark:text-[#94A3B8] max-w-sm mx-auto">
             Bu seviye ve türlerdeki tüm kartları listelere ayırdınız. Diğer seçenekleri açabilir veya listelerinizi gözden geçirebilirsiniz.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
             {(!allLevelsChecked || !allTypesChecked) && (
               <button
                 type="button"
@@ -446,7 +411,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                   onChangeRandomLevels([...CEFR_LEVELS]);
                   onChangeRandomTypes([...ENTRY_TYPES]);
                 }}
-                className="min-h-[42px] px-5 py-2 rounded-xl bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] transition-colors cursor-pointer"
+                className="min-h-[40px] px-5 py-2 rounded-xl bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] transition-colors cursor-pointer"
               >
                 Tüm Seviye ve Türleri Aç
               </button>
@@ -454,18 +419,18 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
             <button
               type="button"
               onClick={() => onOpenLists('to_study')}
-              className="min-h-[42px] px-4 py-2 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] text-sm font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] cursor-pointer"
+              className="min-h-[40px] px-4 py-2 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] text-sm font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] cursor-pointer"
             >
               Listelerime Git
             </button>
           </div>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-2 sm:space-y-3">
           {/* Flip Flashcard */}
           <div className="flashcard-scene">
             <div
-              className={`flashcard-inner relative w-full min-h-[340px] sm:min-h-[380px] ${
+              className={`flashcard-inner relative w-full min-h-[268px] sm:min-h-[340px] ${
                 flipped ? 'is-flipped' : ''
               }`}
             >
@@ -481,7 +446,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                   }
                 }}
                 aria-label="Cevabı görmek için karta dokun"
-                className="flashcard-face absolute inset-0 flex flex-col justify-between p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] cursor-pointer"
+                className="flashcard-face absolute inset-0 flex flex-col justify-between p-4 sm:p-7 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-[#526071] dark:text-[#94A3B8] truncate">
@@ -509,8 +474,8 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                   </button>
                 </div>
 
-                <div className="text-center space-y-2.5 my-auto py-6">
-                  <h2 className="text-[clamp(1.85rem,5vw,2.85rem)] leading-tight font-semibold text-[#14181F] dark:text-[#EDF1F7]">
+                <div className="text-center space-y-2 my-auto py-3 sm:py-5">
+                  <h2 className="text-[clamp(1.75rem,5vw,2.75rem)] leading-tight font-semibold text-[#14181F] dark:text-[#EDF1F7]">
                     {activeEntry.term}
                   </h2>
                   {activeEntry.ipa && (
@@ -540,7 +505,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                   }
                 }}
                 aria-label="Ön yüze dönmek için karta dokun"
-                className="flashcard-face flashcard-back absolute inset-0 flex flex-col justify-between p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#161D26] border border-[#4F8FF7]/40 dark:border-[#74A8FA]/40 overflow-y-auto cursor-pointer"
+                className="flashcard-face flashcard-back absolute inset-0 flex flex-col justify-between p-4 sm:p-7 rounded-xl bg-white dark:bg-[#161D26] border border-[#4F8FF7]/40 dark:border-[#74A8FA]/40 overflow-y-auto cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-[#526071] dark:text-[#94A3B8] truncate">
@@ -645,11 +610,11 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
           </div>
 
           {/* 3 Main Classification Buttons */}
-          <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5">
             <button
               type="button"
               onClick={() => handleClassify('to_study')}
-              className="flex flex-col items-center justify-center gap-1.5 min-h-[68px] px-2 py-3 rounded-xl border border-[#E8D0A9] dark:border-[#594017] bg-[#FFFBEB] dark:bg-[#271C0B] text-[#92400E] dark:text-[#FCD34D] hover:opacity-90 transition-opacity cursor-pointer"
+              className="flex flex-col items-center justify-center gap-1 min-h-[58px] px-1.5 py-2.5 rounded-xl border border-[#E8D0A9] dark:border-[#594017] bg-[#FFFBEB] dark:bg-[#271C0B] text-[#92400E] dark:text-[#FCD34D] hover:opacity-90 transition-opacity cursor-pointer"
             >
               <BookOpen className="w-5 h-5" aria-hidden="true" />
               <span className="text-xs sm:text-sm font-semibold leading-tight text-center">
@@ -660,7 +625,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
             <button
               type="button"
               onClick={() => handleClassify('to_review')}
-              className="flex flex-col items-center justify-center gap-1.5 min-h-[68px] px-2 py-3 rounded-xl border border-[#BED6FC] dark:border-[#264575] bg-[#EEF4FE] dark:bg-[#15253E] text-[#3674DE] dark:text-[#9AC2FC] hover:opacity-90 transition-opacity cursor-pointer"
+              className="flex flex-col items-center justify-center gap-1 min-h-[58px] px-1.5 py-2.5 rounded-xl border border-[#BED6FC] dark:border-[#264575] bg-[#EEF4FE] dark:bg-[#15253E] text-[#3674DE] dark:text-[#9AC2FC] hover:opacity-90 transition-opacity cursor-pointer"
             >
               <RotateCw className="w-5 h-5" aria-hidden="true" />
               <span className="text-xs sm:text-sm font-semibold leading-tight text-center">
@@ -671,7 +636,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
             <button
               type="button"
               onClick={() => handleClassify('known')}
-              className="flex flex-col items-center justify-center gap-1.5 min-h-[68px] px-2 py-3 rounded-xl border border-[#B5DAC6] dark:border-[#1E4A35] bg-[#ECFDF5] dark:bg-[#0F291E] text-[#065F46] dark:text-[#6EE7B7] hover:opacity-90 transition-opacity cursor-pointer"
+              className="flex flex-col items-center justify-center gap-1 min-h-[58px] px-1.5 py-2.5 rounded-xl border border-[#B5DAC6] dark:border-[#1E4A35] bg-[#ECFDF5] dark:bg-[#0F291E] text-[#065F46] dark:text-[#6EE7B7] hover:opacity-90 transition-opacity cursor-pointer"
             >
               <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
               <span className="text-xs sm:text-sm font-semibold leading-tight text-center">
@@ -681,12 +646,12 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
           </div>
 
           {/* Refresh Random & Back Strip */}
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
               onClick={handleGoBack}
               disabled={!canGoBack}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[46px] px-4 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-xs font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-xs font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
               aria-label="Önceki kart (Sol ok)"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
@@ -697,7 +662,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
               type="button"
               onClick={handleRefreshRandom}
               disabled={eligibleEntries.length <= 1}
-              className="flex-1 inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-xl bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] dark:hover:bg-[#649FF9] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              className="flex-1 inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-xl bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] dark:hover:bg-[#649FF9] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               <Shuffle className="w-4 h-4" aria-hidden="true" />
               <span>Rastgele Kartı Yenile</span>
@@ -708,7 +673,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
           {lastAction && (
             <div
               role="status"
-              className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] text-xs"
+              className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] text-xs"
             >
               <span className="text-[#526071] dark:text-[#94A3B8] truncate">
                 <strong className="text-[#14181F] dark:text-[#EDF1F7]">{lastAction.term}</strong> →{' '}
@@ -728,7 +693,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
       )}
 
       {/* Quick 3-Bucket Summary Links */}
-      <section className="grid grid-cols-3 gap-2.5 sm:gap-3 pt-1">
+      <section className="grid grid-cols-3 gap-1.5 sm:gap-2.5 pt-0.5">
         {(
           [
             { id: 'to_study' as const, label: 'Çalışılacak', count: counts.to_study, accent: 'text-[#92400E] dark:text-[#FCD34D]' },
@@ -740,9 +705,9 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
             key={item.id}
             type="button"
             onClick={() => onOpenLists(item.id)}
-            className="text-left p-3.5 sm:p-4 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] hover:border-[#4F8FF7] dark:hover:border-[#74A8FA] transition-colors cursor-pointer"
+            className="text-left p-2.5 sm:p-3.5 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] hover:border-[#4F8FF7] dark:hover:border-[#74A8FA] transition-colors cursor-pointer"
           >
-            <p className={`font-mono text-xl sm:text-2xl font-semibold tabular-nums ${item.accent}`}>
+            <p className={`font-mono text-lg sm:text-2xl font-semibold tabular-nums leading-tight ${item.accent}`}>
               {item.count}
             </p>
             <p className="mt-0.5 text-[11px] sm:text-xs text-[#526071] dark:text-[#94A3B8] leading-tight">

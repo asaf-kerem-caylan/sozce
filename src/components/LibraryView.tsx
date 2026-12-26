@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Bookmark, ChevronDown, ChevronUp, Eye, Pencil, Plus, Search, Trash2, Volume2, X } from 'lucide-react';
+import { Bookmark, ChevronDown, ChevronUp, Eye, Search, Trash2, Volume2, X } from 'lucide-react';
 import {
   CEFR_LEVELS,
   ENTRY_TYPES,
@@ -19,8 +19,6 @@ interface LibraryViewProps {
   onToggleViewed: (id: string) => void;
   onSetBucket?: (id: string, bucket: CardBucket | null) => void;
   onMarkStatus: (id: string, status: 'mastered' | 'new') => void;
-  onOpenNewModal: () => void;
-  onEditEntry: (entry: VocabEntry) => void;
   onDeleteEntry: (id: string) => void;
 }
 
@@ -39,9 +37,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onToggleFavorite,
   onToggleViewed,
   onSetBucket,
-  onMarkStatus,
-  onOpenNewModal,
-  onEditEntry,
+  onMarkStatus: _onMarkStatus,
   onDeleteEntry,
 }) => {
   const [query, setQuery] = useState('');
@@ -92,14 +88,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <span className="font-mono tabular-nums">{entries.length}</span> kayıt listeleniyor · Türkçe ve İngilizce anında arama.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onOpenNewModal}
-          className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-lg bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] dark:bg-[#4F8FF7] dark:hover:bg-[#649FF9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          Yeni Kart Ekle
-        </button>
       </div>
 
       {/* Search & Filters */}
@@ -219,15 +207,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             Eşleşen kayıt bulunamadı
           </h2>
           <p className="text-sm text-[#526071] dark:text-[#94A3B8]">
-            Arama terimini değiştirebilir veya kendi özel kartını kütüphaneye ekleyebilirsin.
+            Arama terimini veya filtreleri değiştirerek tekrar deneyebilirsin.
           </p>
-          <button
-            type="button"
-            onClick={onOpenNewModal}
-            className="mt-2 min-h-[42px] px-5 py-2 rounded-lg bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] transition-colors cursor-pointer"
-          >
-            Yeni Kart Ekle
-          </button>
         </div>
       ) : (
         <div className="rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] divide-y divide-[#EBEEF2] dark:divide-[#222C38] overflow-hidden">
@@ -403,15 +384,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
                       {entry.isCustom && (
                         <>
-                          <button
-                            type="button"
-                            onClick={() => onEditEntry(entry)}
-                            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] cursor-pointer"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                            Düzenle
-                          </button>
-
                           {confirmDeleteId === entry.id ? (
                             <div className="inline-flex items-center gap-2">
                               <button

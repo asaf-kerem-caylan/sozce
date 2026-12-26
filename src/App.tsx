@@ -1,14 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
+  Layers,
   ListChecks,
   Moon,
-  Plus,
   Settings,
+  Shapes,
   Shuffle,
   Sun,
 } from 'lucide-react';
-import { BUILT_IN_ENTRIES } from './data/curriculum';
+import { BUILT_IN_ENTRIES, CEFR_LEVELS, ENTRY_TYPES } from './data/curriculum';
 import { createInitialProgress } from './lib/srs';
 import { DEFAULT_SETTINGS, loadPersistedState, saveKey } from './lib/storage';
 import {
@@ -23,7 +24,6 @@ import {
   VocabEntry,
 } from './types';
 import { BucketsView } from './components/BucketsView';
-import { EntryModal } from './components/EntryModal';
 import { HomeRandomView } from './components/HomeRandomView';
 import { LibraryView } from './components/LibraryView';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -49,9 +49,6 @@ export default function App() {
   const [customEntries, setCustomEntries] = useState<VocabEntry[]>([]);
   const [activity, setActivity] = useState<Record<string, DailyActivity>>({});
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
-
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingEntry, setEditingEntry] = useState<VocabEntry | null>(null);
 
   // Load persisted data from IndexedDB / localStorage
   useEffect(() => {
@@ -99,6 +96,28 @@ export default function App() {
   const allEntries = useMemo(() => {
     return [...customEntries, ...BUILT_IN_ENTRIES];
   }, [customEntries]);
+
+  const selectedLevels = useMemo<CEFRLevel[]>(() => {
+    const lvls = settings.randomLevels;
+    return Array.isArray(lvls) ? lvls : [...CEFR_LEVELS];
+  }, [settings.randomLevels]);
+
+  const selectedTypes = useMemo<EntryType[]>(() => {
+    const ts = settings.randomTypes;
+    return Array.isArray(ts) ? ts : [...ENTRY_TYPES];
+  }, [settings.randomTypes]);
+
+  const allLevelsChecked = selectedLevels.length === CEFR_LEVELS.length;
+  const allTypesChecked = selectedTypes.length === ENTRY_TYPES.length;
+
+  const remainingCount = useMemo(() => {
+    if (selectedLevels.length === 0 || selectedTypes.length === 0) return 0;
+    const levelSet = new Set<CEFRLevel>(selectedLevels);
+    const typeSet = new Set<EntryType>(selectedTypes);
+    return allEntries.filter(
+      (e) => levelSet.has(e.level) && typeSet.has(e.type) && !progress[e.id]?.bucket
+    ).length;
+  }, [allEntries, progress, selectedLevels, selectedTypes]);
 
   const handleUpdateSettings = useCallback((patch: Partial<AppSettings>) => {
     setSettings((prev) => {
@@ -204,28 +223,6 @@ export default function App() {
     });
   }, []);
 
-  const handleSaveEntry = useCallback(
-    (data: Omit<VocabEntry, 'id' | 'isCustom' | 'createdAt'>, editId?: string) => {
-      setCustomEntries((prev) => {
-        let next: VocabEntry[];
-        if (editId) {
-          next = prev.map((e) => (e.id === editId ? { ...e, ...data } : e));
-        } else {
-          const newEntry: VocabEntry = {
-            ...data,
-            id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            isCustom: true,
-            createdAt: Date.now(),
-          };
-          next = [newEntry, ...prev];
-        }
-        saveKey('customEntries', next);
-        return next;
-      });
-    },
-    []
-  );
-
   const handleDeleteEntry = useCallback((id: string) => {
     setCustomEntries((prev) => {
       const next = prev.filter((e) => e.id !== id);
@@ -305,29 +302,29 @@ export default function App() {
     navigate('lists');
   };
 
-  const openNewCardModal = () => {
-    setEditingEntry(null);
-    setModalOpen(true);
-  };
-
-  const openEditCardModal = (entry: VocabEntry) => {
-    setEditingEntry(entry);
-    setModalOpen(true);
-  };
-
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F8FA] text-[#14181F] dark:bg-[#0D1117] dark:text-[#EDF1F7]">
-      {/* Simple 3-Zone Header */}
-      <header className="sticky top-0 z-30 h-[52px] md:h-[64px] bg-[#F7F8FA]/92 dark:bg-[#0D1117]/92 backdrop-blur-md border-b border-[#E4E7EC] dark:border-[#1E2733] pt-safe">
-        <div className="max-w-5xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-6">
-          <button
-            type="button"
-            onClick={() => navigate('home')}
-            className="font-editorial text-xl font-bold tracking-tight text-[#14181F] dark:text-[#EDF1F7] whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Sözce
-          </button>
+      {/* Compact 3-Zone Header */}
+      <header className="sticky top-0 z-30 h-[48px] md:h-[58px] bg-[#F7F8FA]/95 dark:bg-[#0D1117]/95 backdrop-blur-md border-b border-[#E4E7EC] dark:border-[#1E2733] pt-safe">
+        <div className="max-w-5xl mx-auto h-full px-2.5 sm:px-5 flex items-center justify-between gap-3">
+          {/* Zone 1: Brand + Live Remaining Count */}
+          <div className="flex items-baseline gap-2 min-w-0 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigate('home')}
+              className="font-editorial text-lg sm:text-xl font-bold tracking-tight text-[#14181F] dark:text-[#EDF1F7] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Sözce
+            </button>
+            <span
+              className="font-mono text-[11px] sm:text-xs tabular-nums text-[#526071] dark:text-[#94A3B8] whitespace-nowrap"
+              title="Seçili seviye ve türlerde kalan kart sayısı"
+            >
+              Kalan: <strong className="font-semibold text-[#14181F] dark:text-[#EDF1F7]">{remainingCount}</strong>
+            </span>
+          </div>
 
+          {/* Zone 2: Desktop Nav */}
           <nav
             aria-label="Ana gezinme"
             className="hidden md:flex items-center gap-8 text-sm font-medium"
@@ -347,20 +344,55 @@ export default function App() {
                 >
                   {item.label}
                   {active && (
-                    <span className="absolute left-0 right-0 -bottom-[20px] h-[2px] bg-[#4F8FF7] dark:bg-[#74A8FA]" />
+                    <span className="absolute left-0 right-0 -bottom-[17px] h-[2px] bg-[#4F8FF7] dark:bg-[#74A8FA]" />
                   )}
                 </button>
               );
             })}
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Zone 3: Quick Select/Clear Icons (Levels & Types) + Theme Toggle */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                handleChangeRandomLevels(allLevelsChecked ? [] : [...CEFR_LEVELS]);
+                if (view !== 'home') navigate('home');
+              }}
+              aria-label={allLevelsChecked ? 'Tüm seviyeleri kaldır' : 'Tüm seviyeleri seç'}
+              title={allLevelsChecked ? 'Seviyeler: Tümünü kaldır' : 'Seviyeler: Tümünü seç'}
+              className={`inline-flex items-center justify-center w-[34px] h-[34px] rounded-lg border transition-colors shrink-0 cursor-pointer ${
+                allLevelsChecked
+                  ? 'border-[#4F8FF7]/70 dark:border-[#74A8FA]/70 bg-[#EEF4FE] dark:bg-[#15253E] text-[#3674DE] dark:text-[#85B4FB]'
+                  : 'border-[#DCE2E9] dark:border-[#242F3D] bg-white dark:bg-[#161D26] text-[#64748B] dark:text-[#94A3B8] hover:border-[#4F8FF7]'
+              }`}
+            >
+              <Layers className="w-4 h-4" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                handleChangeRandomTypes(allTypesChecked ? [] : [...ENTRY_TYPES]);
+                if (view !== 'home') navigate('home');
+              }}
+              aria-label={allTypesChecked ? 'Tüm türleri kaldır' : 'Tüm türleri seç'}
+              title={allTypesChecked ? 'Türler: Tümünü kaldır' : 'Türler: Tümünü seç'}
+              className={`inline-flex items-center justify-center w-[34px] h-[34px] rounded-lg border transition-colors shrink-0 cursor-pointer ${
+                allTypesChecked
+                  ? 'border-[#6366F1]/70 dark:border-[#818CF8]/70 bg-[#F0F1FE] dark:bg-[#1C213B] text-[#5458C8] dark:text-[#A5B4FC]'
+                  : 'border-[#DCE2E9] dark:border-[#242F3D] bg-white dark:bg-[#161D26] text-[#64748B] dark:text-[#94A3B8] hover:border-[#6366F1]'
+              }`}
+            >
+              <Shapes className="w-4 h-4" aria-hidden="true" />
+            </button>
+
             <button
               type="button"
               onClick={() => handleUpdateSettings({ theme: isDarkMode ? 'light' : 'dark' })}
               aria-label={isDarkMode ? 'Açık temaya geç' : 'Koyu temaya geç'}
               title={isDarkMode ? 'Açık temaya geç' : 'Koyu temaya geç'}
-              className="inline-flex items-center justify-center w-[36px] h-[36px] md:w-[38px] md:h-[38px] rounded-lg border border-[#DCE2E9] dark:border-[#242F3D] bg-white dark:bg-[#161D26] text-[#526071] dark:text-[#C5D0DC] hover:text-[#14181F] dark:hover:text-[#EDF1F7] hover:border-[#4F8FF7] dark:hover:border-[#74A8FA] transition-colors shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center w-[34px] h-[34px] rounded-lg border border-[#DCE2E9] dark:border-[#242F3D] bg-white dark:bg-[#161D26] text-[#526071] dark:text-[#C5D0DC] hover:text-[#14181F] dark:hover:text-[#EDF1F7] hover:border-[#4F8FF7] dark:hover:border-[#74A8FA] transition-colors shrink-0 cursor-pointer"
             >
               {isDarkMode ? (
                 <Sun className="w-4 h-4" aria-hidden="true" />
@@ -368,22 +400,14 @@ export default function App() {
                 <Moon className="w-4 h-4" aria-hidden="true" />
               )}
             </button>
-            <button
-              type="button"
-              onClick={openNewCardModal}
-              className="inline-flex items-center gap-1.5 min-h-[36px] md:min-h-[38px] px-3.5 md:px-4 py-1.5 rounded-lg bg-[#4F8FF7] text-white text-xs font-semibold hover:bg-[#3674DE] dark:hover:bg-[#649FF9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Kart Ekle</span>
-            </button>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-24 md:pb-16">
+      {/* Main Content — Minimal Outer Spacing on Mobile */}
+      <main className="flex-1 w-full max-w-5xl mx-auto px-1.5 sm:px-5 pt-1.5 sm:pt-4 pb-20 md:pb-12">
         {!hydrated ? (
-          <div className="py-24 text-center text-sm text-[#64748B] dark:text-[#8E9CAD]">
+          <div className="py-20 text-center text-sm text-[#64748B] dark:text-[#8E9CAD]">
             Yerel kütüphane hazırlanıyor...
           </div>
         ) : view === 'home' ? (
@@ -397,46 +421,50 @@ export default function App() {
             onOpenLists={handleOpenLists}
           />
         ) : view === 'lists' ? (
-          <BucketsView
-            entries={allEntries}
-            progress={progress}
-            settings={settings}
-            activeTab={listTab}
-            onChangeTab={setListTab}
-            onSetBucket={handleSetBucket}
-            onClearBucket={handleClearBucket}
-            onGoHome={() => navigate('home')}
-          />
+          <div className="px-1.5 sm:px-0 pt-1">
+            <BucketsView
+              entries={allEntries}
+              progress={progress}
+              settings={settings}
+              activeTab={listTab}
+              onChangeTab={setListTab}
+              onSetBucket={handleSetBucket}
+              onClearBucket={handleClearBucket}
+              onGoHome={() => navigate('home')}
+            />
+          </div>
         ) : view === 'library' ? (
-          <LibraryView
-            entries={allEntries}
-            progress={progress}
-            settings={settings}
-            onToggleFavorite={handleToggleFavorite}
-            onToggleViewed={handleToggleViewed}
-            onSetBucket={handleSetBucket}
-            onMarkStatus={handleMarkStatus}
-            onOpenNewModal={openNewCardModal}
-            onEditEntry={openEditCardModal}
-            onDeleteEntry={handleDeleteEntry}
-          />
+          <div className="px-1.5 sm:px-0 pt-1">
+            <LibraryView
+              entries={allEntries}
+              progress={progress}
+              settings={settings}
+              onToggleFavorite={handleToggleFavorite}
+              onToggleViewed={handleToggleViewed}
+              onSetBucket={handleSetBucket}
+              onMarkStatus={handleMarkStatus}
+              onDeleteEntry={handleDeleteEntry}
+            />
+          </div>
         ) : (
-          <ProgressView
-            entries={allEntries}
-            customEntries={customEntries}
-            progress={progress}
-            activity={activity}
-            settings={settings}
-            onUpdateSettings={handleUpdateSettings}
-            onImportBackup={handleImportBackup}
-            onResetProgress={handleResetProgress}
-          />
+          <div className="px-1.5 sm:px-0 pt-1">
+            <ProgressView
+              entries={allEntries}
+              customEntries={customEntries}
+              progress={progress}
+              activity={activity}
+              settings={settings}
+              onUpdateSettings={handleUpdateSettings}
+              onImportBackup={handleImportBackup}
+              onResetProgress={handleResetProgress}
+            />
+          </div>
         )}
       </main>
 
       {/* Quiet Desktop Footer */}
-      <footer className="hidden md:block border-t border-[#E4E7EC] dark:border-[#1E2733] py-6">
-        <div className="max-w-5xl mx-auto px-6 flex items-center justify-between text-xs text-[#64748B] dark:text-[#8E9CAD]">
+      <footer className="hidden md:block border-t border-[#E4E7EC] dark:border-[#1E2733] py-5">
+        <div className="max-w-5xl mx-auto px-5 flex items-center justify-between text-xs text-[#64748B] dark:text-[#8E9CAD]">
           <span>Sözce — Çevrimdışı öncelikli İngilizce–Türkçe çalışma defteri</span>
           <span>Veriler yalnızca bu cihazda saklanır</span>
         </div>
@@ -447,7 +475,7 @@ export default function App() {
         aria-label="Mobil gezinme"
         className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#F7F8FA]/95 dark:bg-[#0D1117]/95 backdrop-blur-md border-t border-[#E4E7EC] dark:border-[#1E2733] pb-safe"
       >
-        <div className="grid grid-cols-4 h-[56px]">
+        <div className="grid grid-cols-4 h-[54px]">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = view === item.id;
@@ -456,7 +484,7 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => navigate(item.id)}
-                className={`flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors cursor-pointer ${
+                className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors cursor-pointer ${
                   active
                     ? 'text-[#357ABD] dark:text-[#85B4FB]'
                     : 'text-[#64748B] dark:text-[#8E9CAD]'
@@ -473,13 +501,6 @@ export default function App() {
       </nav>
 
       <OfflineIndicator />
-
-      <EntryModal
-        open={modalOpen}
-        initialEntry={editingEntry}
-        onClose={() => setModalOpen(false)}
-        onSave={handleSaveEntry}
-      />
     </div>
   );
 }
