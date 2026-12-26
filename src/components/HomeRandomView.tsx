@@ -330,22 +330,22 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
               return (
                 <label
                   key={lvl}
-                  className={`flex items-center justify-between gap-1.5 min-h-[40px] px-2.5 py-1.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors select-none ${
+                  className={`flex flex-col items-center justify-between gap-1 min-h-[52px] px-2 py-2 rounded-xl border text-center cursor-pointer transition-colors select-none ${
                     checked
                       ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#14181F] dark:text-[#EDF1F7]'
                       : 'border-[#DCE2E9] dark:border-[#242F3D] bg-[#FAFBFD] dark:bg-[#121820] text-[#526071] dark:text-[#94A3B8] hover:border-[#9FBFF5]'
                   }`}
                 >
-                  <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-flex items-center justify-center gap-1.5">
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => handleToggleLevel(lvl)}
-                      className="w-4 h-4 accent-[#4F8FF7] rounded cursor-pointer"
+                      className="w-3.5 h-3.5 sm:w-4 sm:h-4 accent-[#4F8FF7] rounded cursor-pointer shrink-0"
                     />
-                    <span className="font-mono font-semibold">{lvl}</span>
+                    <span className="font-mono text-xs font-semibold leading-none">{lvl}</span>
                   </span>
-                  <span className="font-mono text-[11px] tabular-nums opacity-70">
+                  <span className="font-mono text-[11px] tabular-nums opacity-75 leading-none">
                     {leftInLevel}
                   </span>
                 </label>
