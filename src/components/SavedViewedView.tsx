@@ -104,7 +104,7 @@ export const SavedViewedView: React.FC<SavedViewedViewProps> = ({
         <button
           type="button"
           onClick={onStartRandomStudy}
-          className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-lg bg-[#0F5C6E] text-white text-sm font-semibold hover:bg-[#0B4654] dark:bg-[#2F8FA4] dark:hover:bg-[#3FA3B8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-lg bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] dark:bg-[#4F8FF7] dark:hover:bg-[#649FF9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Shuffle className="w-4 h-4" />
           Rastgele Kart Çalış
@@ -199,7 +199,7 @@ export const SavedViewedView: React.FC<SavedViewedViewProps> = ({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Bu listede kelime veya Türkçe anlam ara..."
-              className="w-full min-h-[44px] pl-10 pr-10 py-2 text-sm rounded-xl border border-[#D4DBE3] dark:border-[#2A3644] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] placeholder:text-[#7D8B9B] focus:border-[#0F5C6E] dark:focus:border-[#56B4C8] transition-colors"
+              className="w-full min-h-[44px] pl-10 pr-10 py-2 text-sm rounded-xl border border-[#D4DBE3] dark:border-[#2A3644] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] placeholder:text-[#7D8B9B] focus:border-[#4F8FF7] dark:focus:border-[#74A8FA] transition-colors"
             />
             {query && (
               <button
@@ -278,7 +278,7 @@ export const SavedViewedView: React.FC<SavedViewedViewProps> = ({
           <button
             type="button"
             onClick={onStartRandomStudy}
-            className="mt-2 inline-flex items-center gap-2 min-h-[42px] px-5 py-2 rounded-lg bg-[#0F5C6E] text-white text-sm font-semibold hover:bg-[#0B4654] transition-colors cursor-pointer"
+            className="mt-2 inline-flex items-center gap-2 min-h-[42px] px-5 py-2 rounded-lg bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] transition-colors cursor-pointer"
           >
             <Shuffle className="w-4 h-4" />
             Rastgele Kartlara Başla
@@ -296,7 +296,7 @@ export const SavedViewedView: React.FC<SavedViewedViewProps> = ({
               setLevelFilter('all');
               setTypeFilter('all');
             }}
-            className="text-xs font-medium text-[#0F5C6E] dark:text-[#66C2D6] cursor-pointer"
+            className="text-xs font-medium text-[#3674DE] dark:text-[#85B4FB] cursor-pointer"
           >
             Filtreleri temizle
           </button>
@@ -320,7 +320,7 @@ export const SavedViewedView: React.FC<SavedViewedViewProps> = ({
                       <span className="font-editorial text-lg font-semibold text-[#14181F] dark:text-[#EDF1F7]">
                         {entry.term}
                       </span>
-                      <span className="text-sm text-[#0F5C6E] dark:text-[#66C2D6]">
+                      <span className="text-sm text-[#3674DE] dark:text-[#85B4FB]">
                         {entry.trMeaning}
                       </span>
                     </div>
@@ -358,7 +358,7 @@ export const SavedViewedView: React.FC<SavedViewedViewProps> = ({
                       onClick={() => onToggleViewed(entry.id)}
                       className={`min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                         p?.viewed
-                          ? 'text-[#0F5C6E] dark:text-[#66C2D6] bg-[#E8F2F4]/70 dark:bg-[#142A32]'
+                          ? 'text-[#3674DE] dark:text-[#85B4FB] bg-[#EEF4FE]/70 dark:bg-[#15253E]'
                           : 'text-[#526071] dark:text-[#94A3B8] hover:bg-[#EEF2F6] dark:hover:bg-[#253040]'
                       }`}
                       aria-label={p?.viewed ? 'Görüldü işaretini kaldır' : 'Görüldü olarak işaretle'}

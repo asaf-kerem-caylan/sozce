@@ -93,7 +93,7 @@ export default function App() {
     root.style.colorScheme = isDarkMode ? 'dark' : 'light';
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', isDarkMode ? '#0D1117' : '#0F5C6E');
+      metaTheme.setAttribute('content', isDarkMode ? '#0D1117' : '#4F8FF7');
     }
   }, [isDarkMode]);
 
@@ -359,13 +359,13 @@ export default function App() {
                   }}
                   className={`relative py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'text-[#0F5C6E] dark:text-[#66C2D6]'
+                      ? 'text-[#3674DE] dark:text-[#85B4FB]'
                       : 'text-[#526071] dark:text-[#94A3B8] hover:text-[#14181F] dark:hover:text-[#EDF1F7]'
                   }`}
                 >
                   {item.label}
                   {active && (
-                    <span className="absolute left-0 right-0 -bottom-[20px] h-[2px] bg-[#0F5C6E] dark:bg-[#4BB2C7]" />
+                    <span className="absolute left-0 right-0 -bottom-[20px] h-[2px] bg-[#4F8FF7] dark:bg-[#74A8FA]" />
                   )}
                 </button>
               );
@@ -379,7 +379,7 @@ export default function App() {
               onClick={() => handleUpdateSettings({ theme: isDarkMode ? 'light' : 'dark' })}
               aria-label={isDarkMode ? 'Açık temaya geç' : 'Koyu temaya geç'}
               title={isDarkMode ? 'Açık temaya geç' : 'Koyu temaya geç'}
-              className="inline-flex items-center justify-center w-[36px] h-[36px] md:w-[38px] md:h-[38px] rounded-lg border border-[#DCE2E9] dark:border-[#242F3D] bg-white dark:bg-[#161D26] text-[#526071] dark:text-[#C5D0DC] hover:text-[#14181F] dark:hover:text-[#EDF1F7] hover:border-[#0F5C6E] dark:hover:border-[#4BB2C7] transition-colors shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center w-[36px] h-[36px] md:w-[38px] md:h-[38px] rounded-lg border border-[#DCE2E9] dark:border-[#242F3D] bg-white dark:bg-[#161D26] text-[#526071] dark:text-[#C5D0DC] hover:text-[#14181F] dark:hover:text-[#EDF1F7] hover:border-[#4F8FF7] dark:hover:border-[#74A8FA] transition-colors shrink-0 cursor-pointer"
             >
               {isDarkMode ? (
                 <Sun className="w-4 h-4" aria-hidden="true" />
@@ -390,7 +390,7 @@ export default function App() {
             <button
               type="button"
               onClick={openNewCardModal}
-              className="inline-flex items-center gap-1.5 min-h-[36px] md:min-h-[38px] px-3.5 md:px-4 py-1.5 rounded-lg bg-[#0F5C6E] text-white text-xs font-semibold hover:bg-[#0B4654] dark:bg-[#2F8FA4] dark:hover:bg-[#3FA3B8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[36px] md:min-h-[38px] px-3.5 md:px-4 py-1.5 rounded-lg bg-[#4F8FF7] text-white text-xs font-semibold hover:bg-[#3674DE] dark:bg-[#4F8FF7] dark:hover:bg-[#649FF9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Kart Ekle</span>
@@ -505,7 +505,7 @@ export default function App() {
                 }}
                 className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors cursor-pointer ${
                   active
-                    ? 'text-[#0F5C6E] dark:text-[#66C2D6]'
+                    ? 'text-[#3674DE] dark:text-[#85B4FB]'
                     : 'text-[#64748B] dark:text-[#8E9CAD]'
                 }`}
               >

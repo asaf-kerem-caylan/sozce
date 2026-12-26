@@ -93,7 +93,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               onClick={() => onStartStudy({ mode: dueCount > 0 ? 'due' : 'new', level: 'all', type: 'all' })}
-              className="inline-flex items-center justify-center gap-2 min-h-[46px] px-6 py-2.5 rounded-lg bg-[#0F5C6E] text-white text-sm font-semibold hover:bg-[#0B4654] dark:bg-[#2F8FA4] dark:hover:bg-[#3FA3B8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 min-h-[46px] px-6 py-2.5 rounded-lg bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] dark:bg-[#4F8FF7] dark:hover:bg-[#649FF9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>{dueCount > 0 ? `Tekrarlara Başla (${dueCount})` : 'Yeni Kart Çalış'}</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -101,7 +101,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               onClick={onOpenQuiz}
-              className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-lg border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-sm font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#0F5C6E] dark:hover:border-[#56B4C8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-lg border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-sm font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] dark:hover:border-[#74A8FA] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Hızlı Quiz
             </button>
@@ -129,7 +129,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               onClick={() => onOpenSavedView('saved')}
-              className="flex items-baseline gap-1.5 hover:text-[#0F5C6E] dark:hover:text-[#66C2D6] transition-colors cursor-pointer"
+              className="flex items-baseline gap-1.5 hover:text-[#3674DE] dark:hover:text-[#85B4FB] transition-colors cursor-pointer"
             >
               <span className="font-mono font-medium tabular-nums text-[#14181F] dark:text-[#EDF1F7]">
                 {favoriteCount}
@@ -141,7 +141,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               onClick={() => onOpenSavedView('viewed')}
-              className="flex items-baseline gap-1.5 hover:text-[#0F5C6E] dark:hover:text-[#66C2D6] transition-colors cursor-pointer"
+              className="flex items-baseline gap-1.5 hover:text-[#3674DE] dark:hover:text-[#85B4FB] transition-colors cursor-pointer"
             >
               <span className="font-mono font-medium tabular-nums text-[#14181F] dark:text-[#EDF1F7]">
                 {viewedCount}
@@ -178,7 +178,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   strokeLinecap="round"
                   strokeDasharray={ringCircumference}
                   strokeDashoffset={ringOffset}
-                  className="text-[#0F5C6E] dark:text-[#4BB2C7] transition-[stroke-dashoffset] duration-300"
+                  className="text-[#3674DE] dark:text-[#74A8FA] transition-[stroke-dashoffset] duration-300"
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -220,7 +220,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         voiceURI: settings.voiceURI,
                       })
                     }
-                    className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] hover:text-[#0F5C6E] dark:hover:text-[#56B4C8] transition-colors cursor-pointer"
+                    className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] hover:text-[#3674DE] dark:hover:text-[#74A8FA] transition-colors cursor-pointer"
                     aria-label="Telaffuzu dinle"
                   >
                     <Volume2 className="w-4 h-4" />
@@ -251,7 +251,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 )}
               </div>
 
-              <p className="text-sm font-medium text-[#0F5C6E] dark:text-[#66C2D6]">
+              <p className="text-sm font-medium text-[#3674DE] dark:text-[#85B4FB]">
                 {spotlight.trMeaning}
               </p>
 
@@ -295,7 +295,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 key={lvl}
                 type="button"
                 onClick={() => onStartStudy({ mode: levelDue > 0 ? 'due' : 'new', level: lvl, type: 'all' })}
-                className="group text-left p-5 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] hover:border-[#0F5C6E] dark:hover:border-[#56B4C8] transition-colors cursor-pointer"
+                className="group text-left p-5 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] hover:border-[#4F8FF7] dark:hover:border-[#74A8FA] transition-colors cursor-pointer"
               >
                 <div className="flex items-baseline justify-between gap-2">
                   <div className="flex items-baseline gap-2.5">
@@ -317,7 +317,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
                 <div className="mt-4 h-1.5 w-full rounded-full bg-[#EBF0F4] dark:bg-[#24303E] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#0F5C6E] dark:bg-[#4BB2C7] transition-[width] duration-300"
+                    className="h-full rounded-full bg-[#4F8FF7] dark:bg-[#74A8FA] transition-[width] duration-300"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -326,7 +326,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   <span>
                     {levelDue > 0 ? `${levelDue} tekrar bekliyor` : started === total && total > 0 ? 'Tümü başlandı' : `${total - started} yeni kart`}
                   </span>
-                  <span className="text-[#0F5C6E] dark:text-[#66C2D6] group-hover:translate-x-0.5 transition-transform">
+                  <span className="text-[#3674DE] dark:text-[#85B4FB] group-hover:translate-x-0.5 transition-transform">
                     Çalış →
                   </span>
                 </div>
@@ -349,7 +349,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 key={t}
                 type="button"
                 onClick={() => onBrowseType(t)}
-                className="text-left p-4 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] hover:border-[#0F5C6E] dark:hover:border-[#56B4C8] transition-colors cursor-pointer"
+                className="text-left p-4 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] hover:border-[#4F8FF7] dark:hover:border-[#74A8FA] transition-colors cursor-pointer"
               >
                 <p className="text-sm font-semibold text-[#14181F] dark:text-[#EDF1F7]">
                   {ENTRY_TYPE_LABELS[t]}

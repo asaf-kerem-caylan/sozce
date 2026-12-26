@@ -166,8 +166,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                       val === 0
                         ? 'bg-[#E9EEF2] dark:bg-[#232D3B]'
                         : hitGoal
-                          ? 'bg-[#0F5C6E] dark:bg-[#4BB2C7]'
-                          : 'bg-[#73A5B0] dark:bg-[#2C6573]'
+                          ? 'bg-[#4F8FF7] dark:bg-[#74A8FA]'
+                          : 'bg-[#93BBF9] dark:bg-[#2F5A9E]'
                     }`}
                     style={{ height: `${heightPct}%` }}
                   />
@@ -213,7 +213,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                       <td className="py-2.5 text-right font-mono text-xs tabular-nums text-[#64748B] dark:text-[#8E9CAD]">
                         {nNew}
                       </td>
-                      <td className="py-2.5 text-right font-mono text-xs tabular-nums text-[#0F5C6E] dark:text-[#66C2D6]">
+                      <td className="py-2.5 text-right font-mono text-xs tabular-nums text-[#3674DE] dark:text-[#85B4FB]">
                         {nRev}
                       </td>
                       <td className="py-2.5 text-right font-mono text-xs tabular-nums text-[#065F46] dark:text-[#6EE7B7]">
@@ -251,7 +251,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-[#EBF0F4] dark:bg-[#24303E] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#0F5C6E] dark:bg-[#4BB2C7]"
+                      className="h-full rounded-full bg-[#4F8FF7] dark:bg-[#74A8FA]"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -300,7 +300,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
               <label htmlFor="daily-goal" className="font-medium text-[#14181F] dark:text-[#EDF1F7]">
                 Günlük kart hedefi
               </label>
-              <span className="font-mono text-xs tabular-nums text-[#0F5C6E] dark:text-[#66C2D6]">
+              <span className="font-mono text-xs tabular-nums text-[#3674DE] dark:text-[#85B4FB]">
                 {settings.dailyGoal} kart / gün
               </span>
             </div>
@@ -312,7 +312,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
               step={5}
               value={settings.dailyGoal}
               onChange={(e) => onUpdateSettings({ dailyGoal: Number(e.target.value) })}
-              className="w-full accent-[#0F5C6E]"
+              className="w-full accent-[#4F8FF7]"
             />
           </div>
 
@@ -387,7 +387,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                     voiceURI: settings.voiceURI,
                   })
                 }
-                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#0F141B] text-xs font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#0F5C6E] cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#0F141B] text-xs font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Dene</span>
@@ -457,7 +457,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
               type="checkbox"
               checked={settings.autoPronounce}
               onChange={(e) => onUpdateSettings({ autoPronounce: e.target.checked })}
-              className="w-5 h-5 accent-[#0F5C6E]"
+              className="w-5 h-5 accent-[#4F8FF7]"
             />
           </label>
 
@@ -470,7 +470,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
               type="checkbox"
               checked={settings.quizUpdatesSrs}
               onChange={(e) => onUpdateSettings({ quizUpdatesSrs: e.target.checked })}
-              className="w-5 h-5 accent-[#0F5C6E]"
+              className="w-5 h-5 accent-[#4F8FF7]"
             />
           </label>
         </div>
@@ -503,7 +503,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             <button
               type="button"
               onClick={handleExportJson}
-              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-lg bg-[#0F5C6E] text-white text-xs font-semibold hover:bg-[#0B4654] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-lg bg-[#4F8FF7] text-white text-xs font-semibold hover:bg-[#3674DE] transition-colors cursor-pointer"
             >
               <Download className="w-4 h-4" />
               JSON Yedek İndir
@@ -512,7 +512,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-lg border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#0F141B] text-xs font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#0F5C6E] cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-lg border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#0F141B] text-xs font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] cursor-pointer"
             >
               <Upload className="w-4 h-4" />
               Yedekten Yükle
@@ -528,7 +528,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-lg border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#0F141B] text-xs font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#0F5C6E] cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-lg border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#0F141B] text-xs font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] cursor-pointer"
             >
               <Download className="w-4 h-4" />
               CSV Dışa Aktar
@@ -536,7 +536,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
           </div>
 
           {pendingBackup && (
-            <div className="p-4 rounded-xl bg-[#EFF5F7] dark:bg-[#131C24] border border-[#C6DCE3] dark:border-[#243944] space-y-3">
+            <div className="p-4 rounded-xl bg-[#F1F6FE] dark:bg-[#131F33] border border-[#C5DAFC] dark:border-[#243E69] space-y-3">
               <p className="text-xs text-[#14181F] dark:text-[#EDF1F7]">
                 Yedek doğrulandı: <strong className="font-mono">{pendingBackup.customEntries.length}</strong> kişisel kart ve{' '}
                 <strong className="font-mono">{Object.keys(pendingBackup.progress).length}</strong> kart ilerlemesi bulundu. Nasıl içe aktarılsın?
@@ -549,7 +549,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                     setPendingBackup(null);
                     setFeedback({ kind: 'ok', text: 'Yedek mevcut verilerinle birleştirildi.' });
                   }}
-                  className="min-h-[38px] px-4 py-1.5 text-xs font-semibold rounded-lg bg-[#0F5C6E] text-white cursor-pointer"
+                  className="min-h-[38px] px-4 py-1.5 text-xs font-semibold rounded-lg bg-[#4F8FF7] text-white cursor-pointer"
                 >
                   Birleştir
                 </button>

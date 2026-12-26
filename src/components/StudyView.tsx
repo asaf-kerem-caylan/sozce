@@ -314,7 +314,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
               onClick={() => onChangeLevel('all')}
               className={`min-h-[36px] px-2.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 levelFilter === 'all'
-                  ? 'bg-[#0F5C6E] text-white dark:bg-[#2F8FA4]'
+                  ? 'bg-[#4F8FF7] text-white dark:bg-[#4F8FF7]'
                   : 'text-[#526071] dark:text-[#94A3B8] hover:bg-[#EBEEF2] dark:hover:bg-[#1D2632]'
               }`}
             >
@@ -327,7 +327,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
                 onClick={() => onChangeLevel(l)}
                 className={`min-h-[36px] px-2.5 font-mono text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   levelFilter === l
-                    ? 'bg-[#0F5C6E] text-white dark:bg-[#2F8FA4]'
+                    ? 'bg-[#4F8FF7] text-white dark:bg-[#4F8FF7]'
                     : 'text-[#526071] dark:text-[#94A3B8] hover:bg-[#EBEEF2] dark:hover:bg-[#1D2632]'
                 }`}
               >
@@ -355,7 +355,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
         {sessionQueue.length > 0 && (
           <div className="h-1 w-full rounded-full bg-[#E5E9EE] dark:bg-[#202935] overflow-hidden">
             <div
-              className="h-full bg-[#0F5C6E] dark:bg-[#4BB2C7] transition-[width] duration-200"
+              className="h-full bg-[#4F8FF7] dark:bg-[#74A8FA] transition-[width] duration-200"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -385,7 +385,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenSavedView('viewed')}
-                  className="min-h-[42px] px-5 py-2 rounded-lg bg-[#0F5C6E] text-white text-sm font-semibold hover:bg-[#0B4654] transition-colors cursor-pointer"
+                  className="min-h-[42px] px-5 py-2 rounded-lg bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] transition-colors cursor-pointer"
                 >
                   Görülen Kartlara Git
                 </button>
@@ -394,7 +394,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeDeckMode('random')}
-                  className="min-h-[42px] px-5 py-2 rounded-lg bg-[#0F5C6E] text-white text-sm font-semibold hover:bg-[#0B4654] transition-colors cursor-pointer"
+                  className="min-h-[42px] px-5 py-2 rounded-lg bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] transition-colors cursor-pointer"
                 >
                   Rastgele Kart Getir
                 </button>
@@ -414,7 +414,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
           </div>
         ) : isFinished ? (
           <div className="text-center py-14 px-6 rounded-2xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-5">
-            <div className="w-12 h-12 rounded-full bg-[#E8F2F4] dark:bg-[#17313A] text-[#0F5C6E] dark:text-[#66C2D6] mx-auto flex items-center justify-center">
+            <div className="w-12 h-12 rounded-full bg-[#EEF4FE] dark:bg-[#172A47] text-[#3674DE] dark:text-[#85B4FB] mx-auto flex items-center justify-center">
               <Check className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">
@@ -436,7 +436,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSessionSeed((s) => s + 1)}
-                className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2 rounded-lg bg-[#0F5C6E] text-white text-sm font-semibold hover:bg-[#0B4654] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2 rounded-lg bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 Yeniden Başlat
@@ -494,7 +494,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
                             voiceURI: settings.voiceURI,
                           })
                         }
-                        className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] hover:text-[#0F5C6E] dark:hover:text-[#66C2D6] transition-colors cursor-pointer"
+                        className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] hover:text-[#3674DE] dark:hover:text-[#85B4FB] transition-colors cursor-pointer"
                         aria-label="Telaffuzu dinle (A)"
                         title="Dinle (A)"
                       >
@@ -505,7 +505,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
                         onClick={() => onToggleViewed(activeEntry.id)}
                         className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2 sm:px-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                           activeProgress?.viewed
-                            ? 'text-[#0F5C6E] dark:text-[#66C2D6] bg-[#E8F2F4] dark:bg-[#142A32]'
+                            ? 'text-[#3674DE] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
                             : 'text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
                         }`}
                         aria-label={activeProgress?.viewed ? 'Görüldü işaretini kaldır (V)' : 'Görüldü olarak işaretle (V)'}
@@ -553,7 +553,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
                 </div>
 
                 {/* Back Face */}
-                <div className="flashcard-face flashcard-back absolute inset-0 flex flex-col justify-between p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#161D26] border border-[#0F5C6E]/35 dark:border-[#4BB2C7]/35 overflow-y-auto">
+                <div className="flashcard-face flashcard-back absolute inset-0 flex flex-col justify-between p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#161D26] border border-[#4F8FF7]/35 dark:border-[#74A8FA]/35 overflow-y-auto">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs text-[#526071] dark:text-[#94A3B8] truncate">
                       {activeEntry.level} <span aria-hidden="true">·</span>{' '}
@@ -581,7 +581,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
                         onClick={() => onToggleViewed(activeEntry.id)}
                         className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                           activeProgress?.viewed
-                            ? 'text-[#0F5C6E] dark:text-[#66C2D6] bg-[#E8F2F4] dark:bg-[#142A32]'
+                            ? 'text-[#3674DE] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
                             : 'text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
                         }`}
                         aria-label={activeProgress?.viewed ? 'Görüldü işaretini kaldır' : 'Görüldü olarak işaretle'}
@@ -615,7 +615,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
                   <div className="space-y-4 py-4">
                     <div>
                       <p className="text-xs text-[#64748B] dark:text-[#8E9CAD]">{activeEntry.term}</p>
-                      <h2 className="text-2xl sm:text-3xl font-semibold text-[#0F5C6E] dark:text-[#66C2D6] mt-0.5">
+                      <h2 className="text-2xl sm:text-3xl font-semibold text-[#3674DE] dark:text-[#85B4FB] mt-0.5">
                         {activeEntry.trMeaning}
                       </h2>
                       {activeEntry.altMeanings && activeEntry.altMeanings.length > 0 && (
@@ -681,7 +681,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
               <button
                 type="button"
                 onClick={() => setFlipped(true)}
-                className="w-full min-h-[48px] rounded-xl bg-[#0F5C6E] text-white text-sm font-semibold hover:bg-[#0B4654] dark:bg-[#2F8FA4] dark:hover:bg-[#3FA3B8] transition-colors cursor-pointer"
+                className="w-full min-h-[48px] rounded-xl bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] dark:bg-[#4F8FF7] dark:hover:bg-[#649FF9] transition-colors cursor-pointer"
               >
                 Cevabı Göster
               </button>
@@ -706,7 +706,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleRate(3)}
-                  className="flex flex-col items-center justify-center min-h-[60px] px-2 py-2.5 rounded-xl border border-[#B2D3DB] dark:border-[#244E5A] bg-[#EAF3F5] dark:bg-[#132930] text-[#0F5C6E] dark:text-[#7AD0E2] hover:opacity-90 transition-opacity cursor-pointer"
+                  className="flex flex-col items-center justify-center min-h-[60px] px-2 py-2.5 rounded-xl border border-[#BED6FC] dark:border-[#264575] bg-[#EEF4FE] dark:bg-[#15253E] text-[#3674DE] dark:text-[#9AC2FC] hover:opacity-90 transition-opacity cursor-pointer"
                 >
                   <span className="text-xs font-semibold">3. İyi</span>
                   <span className="font-mono text-[11px] tabular-nums opacity-85 mt-0.5">{intervals[3]}</span>
@@ -728,7 +728,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
                 type="button"
                 onClick={handleGoPrev}
                 disabled={currentIndex <= 0}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-xs font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#0F5C6E] dark:hover:border-[#4BB2C7] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-xs font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] dark:hover:border-[#74A8FA] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 aria-label="Önceki kart (Sol ok)"
               >
                 <ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -738,7 +738,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
               <button
                 type="button"
                 onClick={handleRandomRefresh}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-xs font-medium text-[#0F5C6E] dark:text-[#66C2D6] hover:border-[#0F5C6E] dark:hover:border-[#4BB2C7] hover:bg-[#F3F8F9] dark:hover:bg-[#142A32] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-xs font-medium text-[#3674DE] dark:text-[#85B4FB] hover:border-[#4F8FF7] dark:hover:border-[#74A8FA] hover:bg-[#F3F7FE] dark:hover:bg-[#15253E] transition-colors cursor-pointer whitespace-nowrap"
                 title="Görüldü ve kaydedildi olmayan rastgele yeni bir kart getir"
               >
                 <Shuffle className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -750,7 +750,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
                 type="button"
                 onClick={handleGoNext}
                 disabled={currentIndex >= sessionQueue.length - 1}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-xs font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#0F5C6E] dark:hover:border-[#4BB2C7] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-xs font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] dark:hover:border-[#74A8FA] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 aria-label="Sonraki kart (Sağ ok)"
               >
                 <span>Sonraki</span>

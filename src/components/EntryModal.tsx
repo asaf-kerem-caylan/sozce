@@ -97,7 +97,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({ open, initialEntry, onCl
   };
 
   const inputClass =
-    'w-full min-h-[42px] px-3 py-2 text-sm rounded-lg border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#0F141B] text-[#14181F] dark:text-[#EDF1F7] placeholder:text-[#7D8B9B] focus:border-[#0F5C6E] dark:focus:border-[#56B4C8] transition-colors';
+    'w-full min-h-[42px] px-3 py-2 text-sm rounded-lg border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#0F141B] text-[#14181F] dark:text-[#EDF1F7] placeholder:text-[#7D8B9B] focus:border-[#4F8FF7] dark:focus:border-[#74A8FA] transition-colors';
   const labelClass = 'block text-xs font-medium text-[#4A5968] dark:text-[#A3B1C2] mb-1.5';
 
   return (
@@ -348,7 +348,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({ open, initialEntry, onCl
             </button>
             <button
               type="submit"
-              className="min-h-[42px] px-5 py-2 text-sm font-semibold rounded-lg bg-[#0F5C6E] text-white hover:bg-[#0B4654] dark:bg-[#2F8FA4] dark:hover:bg-[#3FA3B8] transition-colors cursor-pointer"
+              className="min-h-[42px] px-5 py-2 text-sm font-semibold rounded-lg bg-[#4F8FF7] text-white hover:bg-[#3674DE] dark:bg-[#4F8FF7] dark:hover:bg-[#649FF9] transition-colors cursor-pointer"
             >
               {initialEntry ? 'Değişiklikleri Kaydet' : 'Kütüphaneye Ekle'}
             </button>

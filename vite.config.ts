@@ -28,7 +28,7 @@ export default defineConfig(() => {
           short_name: 'Sözce',
           description: "A1'den C2'ye İngilizce–Türkçe kelime, deyim, eşdizim ve kalıp öğreten çevrimdışı öncelikli PWA.",
           lang: 'tr',
-          theme_color: '#0F5C6E',
+          theme_color: '#4F8FF7',
           background_color: '#F7F8FA',
           display: 'standalone',
           orientation: 'portrait-primary',

@@ -13,7 +13,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
   if (isInstalled) {
     if (variant === 'settings') {
       return (
-        <p className="text-sm text-[#0F5C6E] dark:text-[#66C2D6]">
+        <p className="text-sm text-[#3674DE] dark:text-[#85B4FB]">
           Uygulama bu cihaza yüklenmiş durumda ve çevrimdışı çalışıyor.
         </p>
       );
@@ -36,7 +36,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
   return (
     <>
       {variant === 'banner' ? (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-4 px-5 rounded-xl border border-[#DCE5E8] dark:border-[#24323B] bg-[#EFF5F7] dark:bg-[#131C24]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-4 px-5 rounded-xl border border-[#D5E4FB] dark:border-[#213452] bg-[#F1F6FE] dark:bg-[#131F33]">
           <div className="space-y-0.5">
             <p className="text-sm font-semibold text-[#14181F] dark:text-[#EDF1F7]">
               Sözce’yi cihazına yükle
@@ -48,7 +48,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
           <button
             type="button"
             onClick={handleAction}
-            className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 text-xs font-semibold rounded-lg bg-[#0F5C6E] text-white hover:bg-[#0B4654] dark:bg-[#2F8FA4] dark:hover:bg-[#3FA3B8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 text-xs font-semibold rounded-lg bg-[#4F8FF7] text-white hover:bg-[#3674DE] dark:bg-[#4F8FF7] dark:hover:bg-[#649FF9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-4 h-4" aria-hidden="true" />
             <span>{isIOS ? 'Ana Ekrana Ekle' : 'Uygulamayı Yükle'}</span>
@@ -58,7 +58,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
         <button
           type="button"
           onClick={handleAction}
-          className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 text-sm font-medium rounded-lg border border-[#D4DBE3] dark:border-[#2A3644] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#0F5C6E] dark:hover:border-[#56B4C8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 text-sm font-medium rounded-lg border border-[#D4DBE3] dark:border-[#2A3644] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] dark:hover:border-[#74A8FA] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Download className="w-4 h-4" aria-hidden="true" />
           <span>{isInstallable ? 'Uygulamayı Yükle' : isIOS ? 'iPhone / iPad’e Yükle' : 'Yükleme Talimatı'}</span>
@@ -115,7 +115,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
             <button
               type="button"
               onClick={() => setShowGuide(false)}
-              className="mt-6 w-full min-h-[44px] rounded-lg bg-[#0F5C6E] text-white text-sm font-semibold hover:bg-[#0B4654] transition-colors cursor-pointer"
+              className="mt-6 w-full min-h-[44px] rounded-lg bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] transition-colors cursor-pointer"
             >
               Anladım
             </button>

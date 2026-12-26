@@ -194,7 +194,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ entries, settings, onRateCar
               onClick={() => setMode(qm.id)}
               className={`text-left p-5 rounded-xl border transition-colors cursor-pointer ${
                 mode === qm.id
-                  ? 'border-[#0F5C6E] dark:border-[#4BB2C7] bg-[#EFF5F7] dark:bg-[#14232B]'
+                  ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#F1F6FE] dark:bg-[#14233B]'
                   : 'border-[#E4E7EC] dark:border-[#242F3D] bg-white dark:bg-[#161D26] hover:border-[#B9C5D1] dark:hover:border-[#364454]'
               }`}
             >
@@ -250,7 +250,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ entries, settings, onRateCar
           <button
             type="button"
             onClick={() => resetRun()}
-            className="inline-flex items-center gap-2 min-h-[44px] px-6 py-2.5 rounded-lg bg-[#0F5C6E] text-white text-sm font-semibold hover:bg-[#0B4654] dark:bg-[#2F8FA4] dark:hover:bg-[#3FA3B8] transition-colors cursor-pointer sm:ml-auto"
+            className="inline-flex items-center gap-2 min-h-[44px] px-6 py-2.5 rounded-lg bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] dark:bg-[#4F8FF7] dark:hover:bg-[#649FF9] transition-colors cursor-pointer sm:ml-auto"
           >
             Başla
             <ArrowRight className="w-4 h-4" />
@@ -291,7 +291,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ entries, settings, onRateCar
               <button
                 type="button"
                 onClick={() => resetRun('match')}
-                className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2 rounded-lg bg-[#0F5C6E] text-white text-sm font-semibold hover:bg-[#0B4654] cursor-pointer"
+                className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2 rounded-lg bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 Yeni Tur
@@ -325,8 +325,8 @@ export const QuizView: React.FC<QuizViewProps> = ({ entries, settings, onRateCar
                         : isWrong
                           ? 'border-[#B91C1C] bg-[#FEF2F2] dark:bg-[#2A1414] text-[#991B1B] dark:text-[#FCA5A5]'
                           : isSelected
-                            ? 'border-[#0F5C6E] dark:border-[#4BB2C7] bg-[#E8F2F4] dark:bg-[#142A32] text-[#0F5C6E] dark:text-[#7AD0E2] cursor-pointer'
-                            : 'border-[#E4E7EC] dark:border-[#242F3D] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#9EB2C0] cursor-pointer'
+                            ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#3674DE] dark:text-[#9AC2FC] cursor-pointer'
+                            : 'border-[#E4E7EC] dark:border-[#242F3D] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#9FBFF5] cursor-pointer'
                     }`}
                   >
                     <span className="font-editorial">{e.term}</span>
@@ -353,8 +353,8 @@ export const QuizView: React.FC<QuizViewProps> = ({ entries, settings, onRateCar
                         : isWrong
                           ? 'border-[#B91C1C] bg-[#FEF2F2] dark:bg-[#2A1414] text-[#991B1B] dark:text-[#FCA5A5]'
                           : isSelected
-                            ? 'border-[#0F5C6E] dark:border-[#4BB2C7] bg-[#E8F2F4] dark:bg-[#142A32] text-[#0F5C6E] dark:text-[#7AD0E2] cursor-pointer'
-                            : 'border-[#E4E7EC] dark:border-[#242F3D] bg-white dark:bg-[#161D26] text-[#394654] dark:text-[#C5D0DC] hover:border-[#9EB2C0] cursor-pointer'
+                            ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#3674DE] dark:text-[#9AC2FC] cursor-pointer'
+                            : 'border-[#E4E7EC] dark:border-[#242F3D] bg-white dark:bg-[#161D26] text-[#394654] dark:text-[#C5D0DC] hover:border-[#9FBFF5] cursor-pointer'
                     }`}
                   >
                     {e.trMeaning}
@@ -385,7 +385,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ entries, settings, onRateCar
             <button
               type="button"
               onClick={() => resetRun()}
-              className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2 rounded-lg bg-[#0F5C6E] text-white text-sm font-semibold hover:bg-[#0B4654] cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2 rounded-lg bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               Yeni Tur
@@ -412,7 +412,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ entries, settings, onRateCar
                     <span className="font-editorial font-semibold text-[#14181F] dark:text-[#EDF1F7]">
                       {e.term}
                     </span>
-                    <span className="text-sm text-[#0F5C6E] dark:text-[#66C2D6] ml-2">
+                    <span className="text-sm text-[#3674DE] dark:text-[#85B4FB] ml-2">
                       {e.trMeaning}
                     </span>
                   </div>
@@ -475,7 +475,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ entries, settings, onRateCar
           <div className="space-y-3">
             <p className="text-xl sm:text-2xl leading-relaxed font-editorial text-[#14181F] dark:text-[#EDF1F7]">
               {current.cloze.before}
-              <span className="inline-block px-2 mx-0.5 rounded border-b-2 border-[#0F5C6E] dark:border-[#4BB2C7] text-[#0F5C6E] dark:text-[#66C2D6]">
+              <span className="inline-block px-2 mx-0.5 rounded border-b-2 border-[#4F8FF7] dark:border-[#74A8FA] text-[#3674DE] dark:text-[#85B4FB]">
                 {answered ? current.cloze.blank : '_______'}
               </span>
               {current.cloze.after}
@@ -500,7 +500,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ entries, settings, onRateCar
             const isCorrectOpt = opt.id === current.entry.id;
             const isPicked = selectedId === opt.id;
             let btnClass =
-              'border-[#E4E7EC] dark:border-[#242F3D] bg-white dark:bg-[#121820] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#0F5C6E] dark:hover:border-[#4BB2C7]';
+              'border-[#E4E7EC] dark:border-[#242F3D] bg-white dark:bg-[#121820] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] dark:hover:border-[#74A8FA]';
 
             if (answered) {
               if (isCorrectOpt) {
@@ -556,7 +556,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ entries, settings, onRateCar
                 setSelectedId(null);
                 setQIndex((i) => i + 1);
               }}
-              className="inline-flex items-center justify-center gap-2 w-full sm:w-auto min-h-[44px] px-6 py-2 rounded-lg bg-[#0F5C6E] text-white text-sm font-semibold hover:bg-[#0B4654] cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 w-full sm:w-auto min-h-[44px] px-6 py-2 rounded-lg bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] cursor-pointer"
             >
               {qIndex + 1 === questions.length ? 'Sonucu Gör' : 'Sonraki Soru'}
               <ArrowRight className="w-4 h-4" />
