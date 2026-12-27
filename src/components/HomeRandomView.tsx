@@ -275,7 +275,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
         handleGoBack();
       } else if (e.key.toLowerCase() === 'a') {
         e.preventDefault();
-        speakEnglish(activeEntry.term, {
+        speakEnglish(flipped ? activeEntry.exampleEn : activeEntry.term, {
           accent: settings.accent,
           rate: settings.speechRate,
           gender: settings.voiceGender,
@@ -287,6 +287,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     activeEntry,
+    flipped,
     handleClassify,
     handleGoBack,
     handleRefreshRandom,
@@ -693,7 +694,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
             <button
               type="button"
               onClick={() =>
-                speakEnglish(activeEntry.term, {
+                speakEnglish(flipped ? activeEntry.exampleEn : activeEntry.term, {
                   accent: settings.accent,
                   rate: settings.speechRate,
                   gender: settings.voiceGender,
@@ -701,8 +702,8 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                 })
               }
               className="inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[54px] min-w-[48px] sm:min-w-[52px] px-1.5 sm:px-3.5 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[10px] sm:text-sm font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] hover:text-[#357ABD] dark:hover:text-[#85B4FB] transition-colors cursor-pointer shrink-0"
-              aria-label="Telaffuzu dinle (A)"
-              title="Dinle (A)"
+              aria-label={flipped ? 'Örnek cümleyi dinle (A)' : 'Telaffuzu dinle (A)'}
+              title={flipped ? 'Örnek cümleyi dinle (A)' : 'Dinle (A)'}
             >
               <Volume2 className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
               <span className="leading-none">Dinle</span>

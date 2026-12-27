@@ -319,7 +319,7 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F8FA] text-[#14181F] dark:bg-[#0D1117] dark:text-[#EDF1F7]">
       {/* Compact 3-Zone Header */}
-      <header className="sticky top-0 z-30 h-[48px] md:h-[58px] bg-[#F7F8FA]/95 dark:bg-[#0D1117]/95 backdrop-blur-md border-b border-[#E4E7EC] dark:border-[#1E2733] pt-safe">
+      <header className="sticky top-0 z-30 h-[46px] md:h-[56px] bg-[#F7F8FA]/95 dark:bg-[#0D1117]/95 backdrop-blur-md border-b border-[#E4E7EC] dark:border-[#1E2733] pt-safe">
         <div className="max-w-5xl mx-auto h-full px-2.5 sm:px-5 flex items-center justify-between gap-3">
           {/* Zone 1: Brand + Live Remaining Count */}
           <div className="flex items-baseline gap-2 min-w-0 shrink-0">
@@ -358,7 +358,7 @@ export default function App() {
                 >
                   {item.label}
                   {active && (
-                    <span className="absolute left-0 right-0 -bottom-[17px] h-[2px] bg-[#4F8FF7] dark:bg-[#74A8FA]" />
+                    <span className="absolute left-0 right-0 -bottom-[16px] h-[2px] bg-[#4F8FF7] dark:bg-[#74A8FA]" />
                   )}
                 </button>
               );
