@@ -378,7 +378,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
 
       {/* Main Random Card Stage */}
       {selectedLevels.length === 0 || selectedTypes.length === 0 ? (
-        <div className="flex flex-col items-center justify-center text-center min-h-[268px] sm:min-h-[340px] py-10 px-4 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-3">
+        <div className="flex flex-col items-center justify-center text-center min-h-[224px] sm:min-h-[280px] py-6 px-4 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-3">
           <h2 className="text-lg font-semibold text-[#14181F] dark:text-[#EDF1F7]">
             {selectedLevels.length === 0 ? 'En az bir seviye seçin' : 'En az bir tür seçin'}
           </h2>
@@ -397,7 +397,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
           </button>
         </div>
       ) : !activeEntry ? (
-        <div className="flex flex-col items-center justify-center text-center min-h-[268px] sm:min-h-[340px] py-10 px-4 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-3">
+        <div className="flex flex-col items-center justify-center text-center min-h-[224px] sm:min-h-[280px] py-6 px-4 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-3">
           <div className="w-11 h-11 rounded-full bg-[#ECFDF5] dark:bg-[#0F291E] text-[#059669] dark:text-[#6EE7B7] mx-auto flex items-center justify-center">
             <CheckCircle2 className="w-6 h-6" />
           </div>
@@ -434,7 +434,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
           {/* Flip Flashcard */}
           <div className="flashcard-scene">
             <div
-              className={`flashcard-inner relative w-full min-h-[268px] sm:min-h-[340px] ${
+              className={`flashcard-inner relative w-full min-h-[224px] sm:min-h-[280px] ${
                 flipped ? 'is-flipped' : ''
               }`}
             >
@@ -450,9 +450,9 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                   }
                 }}
                 aria-label="Cevabı görmek için karta dokun"
-                className="flashcard-face absolute inset-0 flex flex-col justify-between p-4 sm:p-7 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] cursor-pointer"
+                className="flashcard-face absolute inset-0 flex flex-col justify-between px-3.5 sm:px-5 pt-1 pb-2.5 sm:pt-1.5 sm:pb-3 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] cursor-pointer"
               >
-                <div className="flex items-center justify-between gap-2 min-h-[28px]">
+                <div className="flex items-center justify-between gap-2 min-h-[22px] leading-none">
                   <span className="text-xs text-[#526071] dark:text-[#94A3B8] truncate">
                     {activeEntry.level} <span aria-hidden="true">·</span>{' '}
                     {ENTRY_TYPE_LABELS[activeEntry.type]} <span aria-hidden="true">·</span>{' '}
@@ -473,7 +473,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                     title={
                       progress[activeEntry.id]?.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'
                     }
-                    className={`min-h-[34px] min-w-[34px] -mr-1.5 flex items-center justify-center rounded-lg transition-colors shrink-0 cursor-pointer ${
+                    className={`min-h-[26px] min-w-[26px] -mr-1 flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${
                       progress[activeEntry.id]?.favorite
                         ? 'text-[#B45309] dark:text-[#FBBF24] hover:bg-[#FEF3C7]/70 dark:hover:bg-[#2E2208]'
                         : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
@@ -500,7 +500,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                   </p>
                 </div>
 
-                <div className="min-h-[20px]" aria-hidden="true" />
+                <div className="h-1" aria-hidden="true" />
               </div>
 
               {/* Back Face */}
@@ -515,9 +515,9 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                   }
                 }}
                 aria-label="Ön yüze dönmek için karta dokun"
-                className="flashcard-face flashcard-back absolute inset-0 flex flex-col justify-between p-4 sm:p-7 rounded-xl bg-white dark:bg-[#161D26] border border-[#4F8FF7]/40 dark:border-[#74A8FA]/40 overflow-y-auto cursor-pointer"
+                className="flashcard-face flashcard-back absolute inset-0 flex flex-col justify-between px-3.5 sm:px-5 pt-1 pb-2.5 sm:pt-1.5 sm:pb-3 rounded-xl bg-white dark:bg-[#161D26] border border-[#4F8FF7]/40 dark:border-[#74A8FA]/40 overflow-y-auto cursor-pointer"
               >
-                <div className="flex items-center justify-between gap-2 min-h-[28px]">
+                <div className="flex items-center justify-between gap-2 min-h-[22px] leading-none">
                   <span className="text-xs text-[#526071] dark:text-[#94A3B8] truncate">
                     {activeEntry.level} <span aria-hidden="true">·</span>{' '}
                     {ENTRY_TYPE_LABELS[activeEntry.type]} <span aria-hidden="true">·</span>{' '}
@@ -538,7 +538,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                     title={
                       progress[activeEntry.id]?.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'
                     }
-                    className={`min-h-[34px] min-w-[34px] -mr-1.5 flex items-center justify-center rounded-lg transition-colors shrink-0 cursor-pointer ${
+                    className={`min-h-[26px] min-w-[26px] -mr-1 flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${
                       progress[activeEntry.id]?.favorite
                         ? 'text-[#B45309] dark:text-[#FBBF24] hover:bg-[#FEF3C7]/70 dark:hover:bg-[#2E2208]'
                         : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
@@ -551,7 +551,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                   </button>
                 </div>
 
-                <div className="space-y-4 py-4">
+                <div className="space-y-3 py-2">
                   <div>
                     <p className="text-xs text-[#64748B] dark:text-[#8E9CAD]">{activeEntry.term}</p>
                     <h2 className="text-2xl sm:text-3xl font-semibold text-[#357ABD] dark:text-[#85B4FB] mt-0.5">
@@ -609,9 +609,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                   )}
                 </div>
 
-                <div className="text-[11px] text-[#64748B] dark:text-[#8392A5] text-center">
-                  Aşağıdan kartı uygun listeye gönder
-                </div>
+                <div className="h-1" aria-hidden="true" />
               </div>
             </div>
           </div>
@@ -621,7 +619,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
             <button
               type="button"
               onClick={() => handleClassify('to_study')}
-              className="flex flex-col items-center justify-center gap-1 min-h-[58px] px-1.5 py-2.5 rounded-xl border border-[#E8D0A9] dark:border-[#594017] bg-[#FFFBEB] dark:bg-[#271C0B] text-[#92400E] dark:text-[#FCD34D] hover:opacity-90 transition-opacity cursor-pointer"
+              className="flex flex-col items-center justify-center gap-1 min-h-[54px] px-1.5 py-2 rounded-xl border border-[#E8D0A9] dark:border-[#594017] bg-[#FFFBEB] dark:bg-[#271C0B] text-[#92400E] dark:text-[#FCD34D] hover:opacity-90 transition-opacity cursor-pointer"
             >
               <BookOpen className="w-5 h-5" aria-hidden="true" />
               <span className="text-xs sm:text-sm font-semibold leading-tight text-center">
@@ -632,7 +630,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
             <button
               type="button"
               onClick={() => handleClassify('to_review')}
-              className="flex flex-col items-center justify-center gap-1 min-h-[58px] px-1.5 py-2.5 rounded-xl border border-[#BED6FC] dark:border-[#264575] bg-[#EEF4FE] dark:bg-[#15253E] text-[#3674DE] dark:text-[#9AC2FC] hover:opacity-90 transition-opacity cursor-pointer"
+              className="flex flex-col items-center justify-center gap-1 min-h-[54px] px-1.5 py-2 rounded-xl border border-[#BED6FC] dark:border-[#264575] bg-[#EEF4FE] dark:bg-[#15253E] text-[#3674DE] dark:text-[#9AC2FC] hover:opacity-90 transition-opacity cursor-pointer"
             >
               <RotateCw className="w-5 h-5" aria-hidden="true" />
               <span className="text-xs sm:text-sm font-semibold leading-tight text-center">
@@ -643,7 +641,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
             <button
               type="button"
               onClick={() => handleClassify('known')}
-              className="flex flex-col items-center justify-center gap-1 min-h-[58px] px-1.5 py-2.5 rounded-xl border border-[#B5DAC6] dark:border-[#1E4A35] bg-[#ECFDF5] dark:bg-[#0F291E] text-[#065F46] dark:text-[#6EE7B7] hover:opacity-90 transition-opacity cursor-pointer"
+              className="flex flex-col items-center justify-center gap-1 min-h-[54px] px-1.5 py-2 rounded-xl border border-[#B5DAC6] dark:border-[#1E4A35] bg-[#ECFDF5] dark:bg-[#0F291E] text-[#065F46] dark:text-[#6EE7B7] hover:opacity-90 transition-opacity cursor-pointer"
             >
               <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
               <span className="text-xs sm:text-sm font-semibold leading-tight text-center">
