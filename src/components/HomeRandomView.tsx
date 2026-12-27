@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  Bookmark,
   BookOpen,
   CheckCircle2,
   Repeat2,
@@ -27,6 +28,7 @@ interface HomeRandomViewProps {
   onChangeRandomLevels: (levels: CEFRLevel[]) => void;
   onChangeRandomTypes: (types: EntryType[]) => void;
   onSetBucket: (entryId: string, bucket: CardBucket | null) => void;
+  onToggleFavorite: (entryId: string) => void;
   onOpenLists: (tab: CardBucket) => void;
 }
 
@@ -46,6 +48,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
   onChangeRandomLevels,
   onChangeRandomTypes,
   onSetBucket,
+  onToggleFavorite,
   onOpenLists,
 }) => {
   const selectedLevels = useMemo<CEFRLevel[]>(() => {
@@ -449,12 +452,38 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                 aria-label="Cevabı görmek için karta dokun"
                 className="flashcard-face absolute inset-0 flex flex-col justify-between p-4 sm:p-7 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] cursor-pointer"
               >
-                <div className="flex items-center justify-between gap-2 min-h-[20px]">
+                <div className="flex items-center justify-between gap-2 min-h-[28px]">
                   <span className="text-xs text-[#526071] dark:text-[#94A3B8] truncate">
                     {activeEntry.level} <span aria-hidden="true">·</span>{' '}
                     {ENTRY_TYPE_LABELS[activeEntry.type]} <span aria-hidden="true">·</span>{' '}
                     {activeEntry.topic}
                   </span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleFavorite(activeEntry.id);
+                    }}
+                    aria-pressed={Boolean(progress[activeEntry.id]?.favorite)}
+                    aria-label={
+                      progress[activeEntry.id]?.favorite
+                        ? `${activeEntry.term} favorilerden çıkar`
+                        : `${activeEntry.term} favorilere ekle`
+                    }
+                    title={
+                      progress[activeEntry.id]?.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'
+                    }
+                    className={`min-h-[34px] min-w-[34px] -mr-1.5 flex items-center justify-center rounded-lg transition-colors shrink-0 cursor-pointer ${
+                      progress[activeEntry.id]?.favorite
+                        ? 'text-[#B45309] dark:text-[#FBBF24] hover:bg-[#FEF3C7]/70 dark:hover:bg-[#2E2208]'
+                        : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                    }`}
+                  >
+                    <Bookmark
+                      className="w-4 h-4"
+                      fill={progress[activeEntry.id]?.favorite ? 'currentColor' : 'none'}
+                    />
+                  </button>
                 </div>
 
                 <div className="text-center space-y-2 my-auto py-3 sm:py-5">
@@ -488,12 +517,38 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                 aria-label="Ön yüze dönmek için karta dokun"
                 className="flashcard-face flashcard-back absolute inset-0 flex flex-col justify-between p-4 sm:p-7 rounded-xl bg-white dark:bg-[#161D26] border border-[#4F8FF7]/40 dark:border-[#74A8FA]/40 overflow-y-auto cursor-pointer"
               >
-                <div className="flex items-center justify-between gap-2 min-h-[20px]">
+                <div className="flex items-center justify-between gap-2 min-h-[28px]">
                   <span className="text-xs text-[#526071] dark:text-[#94A3B8] truncate">
                     {activeEntry.level} <span aria-hidden="true">·</span>{' '}
                     {ENTRY_TYPE_LABELS[activeEntry.type]} <span aria-hidden="true">·</span>{' '}
                     {activeEntry.partOfSpeech}
                   </span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleFavorite(activeEntry.id);
+                    }}
+                    aria-pressed={Boolean(progress[activeEntry.id]?.favorite)}
+                    aria-label={
+                      progress[activeEntry.id]?.favorite
+                        ? `${activeEntry.term} favorilerden çıkar`
+                        : `${activeEntry.term} favorilere ekle`
+                    }
+                    title={
+                      progress[activeEntry.id]?.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'
+                    }
+                    className={`min-h-[34px] min-w-[34px] -mr-1.5 flex items-center justify-center rounded-lg transition-colors shrink-0 cursor-pointer ${
+                      progress[activeEntry.id]?.favorite
+                        ? 'text-[#B45309] dark:text-[#FBBF24] hover:bg-[#FEF3C7]/70 dark:hover:bg-[#2E2208]'
+                        : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                    }`}
+                  >
+                    <Bookmark
+                      className="w-4 h-4"
+                      fill={progress[activeEntry.id]?.favorite ? 'currentColor' : 'none'}
+                    />
+                  </button>
                 </div>
 
                 <div className="space-y-4 py-4">

@@ -8,7 +8,7 @@ export type CardStatus = 'new' | 'learning' | 'review' | 'mastered';
 
 export type CardBucket = 'to_study' | 'to_review' | 'known';
 
-export type AppView = 'home' | 'lists' | 'library' | 'settings';
+export type AppView = 'home' | 'lists' | 'favorites' | 'library' | 'settings';
 
 export type QuizMode = 'mcq-en-tr' | 'mcq-tr-en' | 'cloze' | 'match';
 

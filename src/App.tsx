@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Bookmark,
   BookOpen,
   Layers,
   ListChecks,
@@ -24,6 +25,7 @@ import {
   VocabEntry,
 } from './types';
 import { BucketsView } from './components/BucketsView';
+import { FavoritesView } from './components/FavoritesView';
 import { HomeRandomView } from './components/HomeRandomView';
 import { LibraryView } from './components/LibraryView';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -36,6 +38,7 @@ const NAV_ITEMS: {
 }[] = [
   { id: 'home', label: 'Keşfet', icon: Shuffle },
   { id: 'lists', label: 'Listeler', icon: ListChecks },
+  { id: 'favorites', label: 'Favoriler', icon: Bookmark },
   { id: 'library', label: 'Sözlük', icon: BookOpen },
   { id: 'settings', label: 'Ayarlar', icon: Settings },
 ];
@@ -175,6 +178,17 @@ export default function App() {
         ...prev,
         [entryId]: { ...current, favorite: !current.favorite },
       };
+      saveKey('progress', next);
+      return next;
+    });
+  }, []);
+
+  const handleClearFavorites = useCallback(() => {
+    setProgress((prev) => {
+      const next: Record<string, CardProgress> = {};
+      for (const [id, p] of Object.entries(prev)) {
+        next[id] = p.favorite ? { ...p, favorite: false } : p;
+      }
       saveKey('progress', next);
       return next;
     });
@@ -418,6 +432,7 @@ export default function App() {
             onChangeRandomLevels={handleChangeRandomLevels}
             onChangeRandomTypes={handleChangeRandomTypes}
             onSetBucket={handleSetBucket}
+            onToggleFavorite={handleToggleFavorite}
             onOpenLists={handleOpenLists}
           />
         ) : view === 'lists' ? (
@@ -431,6 +446,19 @@ export default function App() {
               onSetBucket={handleSetBucket}
               onClearBucket={handleClearBucket}
               onGoHome={() => navigate('home')}
+            />
+          </div>
+        ) : view === 'favorites' ? (
+          <div className="px-1.5 sm:px-0 pt-1">
+            <FavoritesView
+              entries={allEntries}
+              progress={progress}
+              settings={settings}
+              onToggleFavorite={handleToggleFavorite}
+              onSetBucket={handleSetBucket}
+              onClearFavorites={handleClearFavorites}
+              onGoHome={() => navigate('home')}
+              onGoLibrary={() => navigate('library')}
             />
           </div>
         ) : view === 'library' ? (
@@ -470,12 +498,12 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Roomy 4-Tab Mobile Bottom Bar */}
+      {/* Roomy 5-Tab Mobile Bottom Bar */}
       <nav
         aria-label="Mobil gezinme"
         className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#F7F8FA]/95 dark:bg-[#0D1117]/95 backdrop-blur-md border-t border-[#E4E7EC] dark:border-[#1E2733] pb-safe"
       >
-        <div className="grid grid-cols-4 h-[54px]">
+        <div className="grid grid-cols-5 h-[54px]">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = view === item.id;
