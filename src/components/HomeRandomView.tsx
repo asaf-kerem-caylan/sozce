@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
+  Repeat2,
   RotateCcw,
   RotateCw,
   Shuffle,
@@ -298,11 +299,11 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
   const selectedTypeSet = useMemo(() => new Set<EntryType>(selectedTypes), [selectedTypes]);
 
   return (
-    <div className="w-full max-w-2xl mx-auto space-y-2 sm:space-y-3 animate-fade-in">
-      {/* Compact Level & Type Checkboxes Panel */}
-      <section className="w-full p-1.5 sm:p-3 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-1.5 sm:space-y-2">
+    <div className="w-full max-w-2xl mx-auto space-y-1.5 animate-fade-in">
+      {/* Compact Level & Type Checkboxes (Flush with Card Width) */}
+      <section className="w-full space-y-1.5">
         {/* Levels */}
-        <div className="grid w-full grid-cols-6 gap-1 sm:gap-2">
+        <div className="grid w-full grid-cols-6 gap-1">
           {CEFR_LEVELS.map((lvl) => {
             const checked = selectedLevels.includes(lvl);
             const leftInLevel = entries.filter(
@@ -311,7 +312,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
             return (
               <label
                 key={lvl}
-                className={`flex flex-col items-center justify-center gap-0.5 w-full min-w-0 overflow-hidden min-h-[44px] px-0.5 sm:px-2 py-1.5 rounded-lg border text-center cursor-pointer transition-colors select-none ${
+                className={`flex flex-col items-center justify-center gap-0.5 w-full min-w-0 overflow-hidden px-0.5 sm:px-2 py-0.5 rounded-lg border text-center cursor-pointer transition-colors select-none ${
                   checked
                     ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#14181F] dark:text-[#EDF1F7]'
                     : 'border-[#DCE2E9] dark:border-[#242F3D] bg-[#FAFBFD] dark:bg-[#121820] text-[#526071] dark:text-[#94A3B8] hover:border-[#9FBFF5]'
@@ -335,7 +336,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
         </div>
 
         {/* Types */}
-        <div className="grid w-full grid-cols-5 gap-1 sm:gap-2">
+        <div className="grid w-full grid-cols-5 gap-1">
           {ENTRY_TYPES.map((t) => {
             const checked = selectedTypes.includes(t);
             const leftInType = entries.filter(
@@ -345,7 +346,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
             return (
               <label
                 key={t}
-                className={`flex flex-col items-center justify-center gap-1 w-full min-w-0 overflow-hidden min-h-[46px] px-0.5 sm:px-2 py-1.5 rounded-lg border text-center cursor-pointer transition-colors select-none ${
+                className={`flex flex-col items-center justify-center gap-0.5 w-full min-w-0 overflow-hidden px-0.5 sm:px-2 py-0.5 rounded-lg border text-center cursor-pointer transition-colors select-none ${
                   checked
                     ? 'border-[#6366F1]/70 dark:border-[#818CF8]/70 bg-[#F0F1FE] dark:bg-[#1C213B] text-[#1E2144] dark:text-[#EEF0FF]'
                     : 'border-[#DCE2E9] dark:border-[#242F3D] bg-[#FAFBFD] dark:bg-[#121820] text-[#526071] dark:text-[#94A3B8] hover:border-[#C7D2FE]'
@@ -426,7 +427,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
           </div>
         </div>
       ) : (
-        <div className="space-y-2 sm:space-y-3">
+        <div className="space-y-1.5">
           {/* Flip Flashcard */}
           <div className="flashcard-scene">
             <div
@@ -448,30 +449,12 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                 aria-label="Cevabı görmek için karta dokun"
                 className="flashcard-face absolute inset-0 flex flex-col justify-between p-4 sm:p-7 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] cursor-pointer"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2 min-h-[20px]">
                   <span className="text-xs text-[#526071] dark:text-[#94A3B8] truncate">
                     {activeEntry.level} <span aria-hidden="true">·</span>{' '}
                     {ENTRY_TYPE_LABELS[activeEntry.type]} <span aria-hidden="true">·</span>{' '}
                     {activeEntry.topic}
                   </span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      speakEnglish(activeEntry.term, {
-                        accent: settings.accent,
-                        rate: settings.speechRate,
-                        gender: settings.voiceGender,
-                        voiceURI: settings.voiceURI,
-                      });
-                    }}
-                    className="inline-flex items-center gap-1.5 min-h-[38px] px-2.5 rounded-lg text-xs font-medium text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] hover:text-[#357ABD] dark:hover:text-[#85B4FB] transition-colors cursor-pointer shrink-0"
-                    aria-label="Telaffuzu dinle (A)"
-                    title="Dinle (A)"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                    <span className="hidden sm:inline">Dinle</span>
-                  </button>
                 </div>
 
                 <div className="text-center space-y-2 my-auto py-3 sm:py-5">
@@ -488,9 +471,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                   </p>
                 </div>
 
-                <div className="text-center text-xs text-[#64748B] dark:text-[#8E9CAD]">
-                  Anlamını görmek için karta dokun
-                </div>
+                <div className="min-h-[20px]" aria-hidden="true" />
               </div>
 
               {/* Back Face */}
@@ -507,39 +488,12 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                 aria-label="Ön yüze dönmek için karta dokun"
                 className="flashcard-face flashcard-back absolute inset-0 flex flex-col justify-between p-4 sm:p-7 rounded-xl bg-white dark:bg-[#161D26] border border-[#4F8FF7]/40 dark:border-[#74A8FA]/40 overflow-y-auto cursor-pointer"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2 min-h-[20px]">
                   <span className="text-xs text-[#526071] dark:text-[#94A3B8] truncate">
                     {activeEntry.level} <span aria-hidden="true">·</span>{' '}
                     {ENTRY_TYPE_LABELS[activeEntry.type]} <span aria-hidden="true">·</span>{' '}
                     {activeEntry.partOfSpeech}
                   </span>
-                  <div
-                    className="flex items-center gap-1 shrink-0"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        speakEnglish(activeEntry.term, {
-                          accent: settings.accent,
-                          rate: settings.speechRate,
-                          gender: settings.voiceGender,
-                          voiceURI: settings.voiceURI,
-                        })
-                      }
-                      className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] cursor-pointer"
-                      aria-label="Telaffuzu dinle"
-                    >
-                      <Volume2 className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFlipped(false)}
-                      className="min-h-[36px] px-2.5 text-xs font-medium rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] cursor-pointer"
-                    >
-                      Ön yüz
-                    </button>
-                  </div>
                 </div>
 
                 <div className="space-y-4 py-4">
@@ -559,24 +513,22 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                     {activeEntry.enDefinition}
                   </p>
 
-                  <div
-                    className="pt-3 border-t border-[#E8ECF0] dark:border-[#242F3D] space-y-1.5"
-                    onClick={(e) => e.stopPropagation()}
-                  >
+                  <div className="pt-3 border-t border-[#E8ECF0] dark:border-[#242F3D] space-y-1.5">
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-sm font-medium text-[#14181F] dark:text-[#EDF1F7]">
                         “{activeEntry.exampleEn}”
                       </p>
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={(e) => {
+                          e.stopPropagation();
                           speakEnglish(activeEntry.exampleEn, {
                             accent: settings.accent,
                             rate: settings.speechRate,
                             gender: settings.voiceGender,
                             voiceURI: settings.voiceURI,
-                          })
-                        }
+                          });
+                        }}
                         className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-md text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] shrink-0 cursor-pointer"
                         aria-label="Örnek cümleyi dinle"
                       >
@@ -645,27 +597,62 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
             </button>
           </div>
 
-          {/* Refresh Random & Back Strip */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
+          {/* Refresh Random, Back, Flip & Listen Strip */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={handleGoBack}
               disabled={!canGoBack}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-xs font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
+              className="inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[54px] min-w-[48px] sm:min-w-[52px] px-1.5 sm:px-3.5 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[10px] sm:text-sm font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
               aria-label="Önceki kart (Sol ok)"
+              title="Önceki (Sol ok)"
             >
-              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Önceki</span>
+              <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+              <span className="leading-none">Önceki</span>
             </button>
 
             <button
               type="button"
               onClick={handleRefreshRandom}
               disabled={eligibleEntries.length <= 1}
-              className="flex-1 inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-xl bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] dark:hover:bg-[#649FF9] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-[54px] px-2.5 sm:px-4 rounded-xl bg-[#4F8FF7] text-white text-xs sm:text-base font-semibold hover:bg-[#3674DE] dark:hover:bg-[#649FF9] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
-              <Shuffle className="w-4 h-4" aria-hidden="true" />
-              <span>Rastgele Kartı Yenile</span>
+              <Shuffle className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" aria-hidden="true" />
+              <span className="leading-tight text-center">Rastgele Kartı Yenile</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFlipped((f) => !f)}
+              aria-pressed={flipped}
+              className={`inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[54px] min-w-[48px] sm:min-w-[52px] px-1.5 sm:px-3.5 rounded-xl border text-[10px] sm:text-sm font-medium transition-colors cursor-pointer shrink-0 ${
+                flipped
+                  ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#357ABD] dark:text-[#85B4FB]'
+                  : 'border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] hover:text-[#357ABD] dark:hover:text-[#85B4FB]'
+              }`}
+              aria-label={flipped ? 'Kartın ön yüzünü göster' : 'Kartı çevir ve anlamını göster'}
+              title="Çevir (Boşluk)"
+            >
+              <Repeat2 className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+              <span className="leading-none">Çevir</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                speakEnglish(activeEntry.term, {
+                  accent: settings.accent,
+                  rate: settings.speechRate,
+                  gender: settings.voiceGender,
+                  voiceURI: settings.voiceURI,
+                })
+              }
+              className="inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[54px] min-w-[48px] sm:min-w-[52px] px-1.5 sm:px-3.5 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[10px] sm:text-sm font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] hover:text-[#357ABD] dark:hover:text-[#85B4FB] transition-colors cursor-pointer shrink-0"
+              aria-label="Telaffuzu dinle (A)"
+              title="Dinle (A)"
+            >
+              <Volume2 className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+              <span className="leading-none">Dinle</span>
             </button>
           </div>
 
