@@ -1,17 +1,22 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bookmark,
   BookOpen,
   CheckCircle2,
+  Layers2,
+  Pause,
+  Play,
   Repeat2,
   RotateCcw,
   RotateCw,
+  Rows2,
   Shuffle,
+  Square,
   Volume2,
 } from 'lucide-react';
 import { CEFR_LEVELS, ENTRY_TYPES, ENTRY_TYPE_LABELS } from '../data/curriculum';
-import { speakEnglish } from '../lib/speech';
+import { speakEnglish, stopSpeaking } from '../lib/speech';
 import {
   AppSettings,
   CardBucket,
@@ -25,6 +30,7 @@ interface HomeRandomViewProps {
   entries: VocabEntry[];
   progress: Record<string, CardProgress>;
   settings: AppSettings;
+  onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onChangeRandomLevels: (levels: CEFRLevel[]) => void;
   onChangeRandomTypes: (types: EntryType[]) => void;
   onSetBucket: (entryId: string, bucket: CardBucket | null) => void;
@@ -45,12 +51,20 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
   entries,
   progress,
   settings,
+  onUpdateSettings,
   onChangeRandomLevels,
   onChangeRandomTypes,
   onSetBucket,
   onToggleFavorite,
   onOpenLists,
 }) => {
+  const activeViewMode: 'flip' | 'combined' | 'simple' = settings.meaningOnlyMode
+    ? 'simple'
+    : settings.cardViewMode === 'combined'
+    ? 'combined'
+    : 'flip';
+  const isCombinedView = activeViewMode !== 'flip';
+  const isMeaningOnly = activeViewMode === 'simple';
   const selectedLevels = useMemo<CEFRLevel[]>(() => {
     const lvls = settings.randomLevels;
     return Array.isArray(lvls) ? lvls : [...CEFR_LEVELS];
@@ -64,6 +78,18 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
   const [history, setHistory] = useState<string[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [flipped, setFlipped] = useState(false);
+  const [slideshowMode, setSlideshowMode] = useState<'off' | 'silent' | 'voiced'>('off');
+  const slideshowPlaying = slideshowMode !== 'off';
+  const [speakingTarget, setSpeakingTarget] = useState<'term' | 'example' | null>(null);
+  const speakTokenRef = useRef(0);
+  const speakSafetyRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const chainTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [slideProgress, setSlideProgress] = useState<{
+    mode: 'idle' | 'speaking' | 'timer';
+    durationMs: number;
+    runKey: number;
+  }>({ mode: 'idle', durationMs: 0, runKey: 0 });
+  const slideRunRef = useRef(0);
   const [lastAction, setLastAction] = useState<{
     entryId: string;
     term: string;
@@ -135,24 +161,148 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
 
   const activeEntry = currentId ? entryMap.get(currentId) : undefined;
 
-  useEffect(() => {
-    if (activeEntry && settings.autoPronounce && !flipped) {
-      speakEnglish(activeEntry.term, {
+  const haltSpeech = useCallback(() => {
+    speakTokenRef.current += 1;
+    if (speakSafetyRef.current !== null) {
+      clearTimeout(speakSafetyRef.current);
+      speakSafetyRef.current = null;
+    }
+    if (chainTimerRef.current !== null) {
+      clearTimeout(chainTimerRef.current);
+      chainTimerRef.current = null;
+    }
+    stopSpeaking();
+    setSpeakingTarget(null);
+  }, []);
+
+  const playSpeech = useCallback(
+    (target: 'term' | 'example', text: string, onEnd?: () => void): boolean => {
+      const token = ++speakTokenRef.current;
+      if (speakSafetyRef.current !== null) {
+        clearTimeout(speakSafetyRef.current);
+        speakSafetyRef.current = null;
+      }
+
+      const clean = text.trim();
+      const words = clean ? clean.split(/\s+/).length : 1;
+      const chars = clean.length;
+      const rate = Math.min(1.4, Math.max(0.6, settings.speechRate || 0.95));
+
+      // Tight visual vibration cap so trailing TTS silence never keeps the icon wobbling
+      const vibeDurationMs =
+        words <= 1
+          ? Math.max(600, Math.min(2000, Math.round((240 + chars * 68) / rate)))
+          : Math.max(950, Math.min(9000, Math.round((words * 340 + 180) / rate)));
+
+      const clearVibe = () => {
+        if (speakTokenRef.current !== token) return;
+        if (speakSafetyRef.current !== null) {
+          clearTimeout(speakSafetyRef.current);
+          speakSafetyRef.current = null;
+        }
+        setSpeakingTarget(null);
+      };
+
+      // Clear any previous vibration until this utterance actually starts emitting audio
+      setSpeakingTarget(null);
+
+      const started = speakEnglish(clean, {
         accent: settings.accent,
         rate: settings.speechRate,
         gender: settings.voiceGender,
         voiceURI: settings.voiceURI,
+        onStart: () => {
+          if (speakTokenRef.current !== token) return;
+          setSpeakingTarget(target);
+          speakSafetyRef.current = setTimeout(clearVibe, vibeDurationMs);
+        },
+        onEnd: () => {
+          clearVibe();
+          onEnd?.();
+        },
       });
+      if (!started) {
+        clearVibe();
+        return false;
+      }
+      return true;
+    },
+    [settings.accent, settings.speechRate, settings.voiceGender, settings.voiceURI]
+  );
+
+  const playCombinedListen = useCallback(
+    (entry: VocabEntry) => {
+      if (chainTimerRef.current !== null) {
+        clearTimeout(chainTimerRef.current);
+        chainTimerRef.current = null;
+      }
+      if (isMeaningOnly) {
+        playSpeech('term', entry.term);
+        return;
+      }
+      const tokenSnapshot = speakTokenRef.current + 1;
+      const hasExample = Boolean(entry.exampleEn.trim());
+      playSpeech('term', entry.term, () => {
+        if (!hasExample || speakTokenRef.current !== tokenSnapshot) return;
+        chainTimerRef.current = setTimeout(() => {
+          chainTimerRef.current = null;
+          if (speakTokenRef.current !== tokenSnapshot) return;
+          playSpeech('example', entry.exampleEn);
+        }, 450);
+      });
+    },
+    [isMeaningOnly, playSpeech]
+  );
+
+  const handleToggleViewMode = useCallback(() => {
+    setSlideshowMode('off');
+    haltSpeech();
+    setFlipped(false);
+    if (activeViewMode === 'flip') {
+      onUpdateSettings({ cardViewMode: 'combined', meaningOnlyMode: false });
+    } else if (activeViewMode === 'combined') {
+      onUpdateSettings({ cardViewMode: 'combined', meaningOnlyMode: true });
+    } else {
+      onUpdateSettings({ cardViewMode: 'flip', meaningOnlyMode: false });
     }
-  }, [
-    activeEntry,
-    flipped,
-    settings.accent,
-    settings.autoPronounce,
-    settings.speechRate,
-    settings.voiceGender,
-    settings.voiceURI,
-  ]);
+  }, [activeViewMode, haltSpeech, onUpdateSettings]);
+
+  const viewToggleMeta = useMemo(() => {
+    if (activeViewMode === 'combined') {
+      return {
+        label: 'Alt alta görünüm aktif — sade görünüme geçmek için tıkla',
+        title: 'Alt alta görünüm (tıkla: Sade görünüm)',
+        Icon: Rows2,
+        className:
+          'text-[#357ABD] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]',
+        pressed: true,
+      };
+    }
+    if (activeViewMode === 'simple') {
+      return {
+        label: 'Sade görünüm aktif — çevirmeli görünüme geçmek için tıkla',
+        title: 'Sade görünüm (tıkla: Çevirmeli görünüm)',
+        Icon: Square,
+        className:
+          'text-[#4F46E5] dark:text-[#A5B4FC] bg-[#EEF2FF] dark:bg-[#1E2040]',
+        pressed: true,
+      };
+    }
+    return {
+      label: 'Çevirmeli görünüm aktif — alt alta görünüme geçmek için tıkla',
+      title: 'Çevirmeli görünüm (tıkla: Alt alta görünüm)',
+      Icon: Layers2,
+      className:
+        'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]',
+      pressed: false,
+    };
+  }, [activeViewMode]);
+
+  useEffect(() => {
+    if (activeEntry && settings.autoPronounce && !flipped && !slideshowPlaying) {
+      playSpeech('term', activeEntry.term);
+    }
+  }, [activeEntry, flipped, playSpeech, settings.autoPronounce, slideshowPlaying]);
 
   const handleToggleLevel = (lvl: CEFRLevel) => {
     const exists = selectedLevels.includes(lvl);
@@ -174,8 +324,12 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
     onChangeRandomTypes(next);
   };
 
-  const handleRefreshRandom = useCallback(() => {
+  const advanceToNextRandom = useCallback(() => {
     if (eligibleEntries.length === 0) return;
+    if (eligibleEntries.length === 1) {
+      setFlipped(false);
+      return;
+    }
     const next = pickRandomFrom(eligibleEntries, currentId);
     if (!next) return;
     if (currentId) {
@@ -185,7 +339,219 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
     setFlipped(false);
   }, [currentId, eligibleEntries, pickRandomFrom]);
 
+  const handleToggleSlideshow = useCallback(
+    (mode: 'silent' | 'voiced') => {
+      setSlideshowMode((prev) => {
+        if (prev === mode) {
+          haltSpeech();
+          return 'off';
+        }
+        if (prev === 'voiced' && mode === 'silent') {
+          haltSpeech();
+        }
+        if (!activeEntry) return 'off';
+        return mode;
+      });
+    },
+    [activeEntry, haltSpeech]
+  );
+
+  // Stop slideshow automatically when no active card remains
+  useEffect(() => {
+    if (!activeEntry && slideshowMode !== 'off') {
+      setSlideshowMode('off');
+      haltSpeech();
+    }
+  }, [activeEntry, haltSpeech, slideshowMode]);
+
+  // Screen Wake Lock while slideshow is active (best effort)
+  useEffect(() => {
+    if (!slideshowPlaying) return;
+    let sentinel: { release: () => Promise<void> } | null = null;
+    let cancelled = false;
+
+    const acquire = async () => {
+      try {
+        const nav = navigator as Navigator & {
+          wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+        };
+        if (nav.wakeLock && document.visibilityState === 'visible') {
+          const lock = await nav.wakeLock.request('screen');
+          if (cancelled) {
+            await lock.release();
+          } else {
+            sentinel = lock;
+          }
+        }
+      } catch {
+        // Ignore if unsupported or blocked
+      }
+    };
+
+    void acquire();
+    const onVisChange = () => {
+      if (document.visibilityState === 'visible' && !cancelled) {
+        void acquire();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisChange);
+
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVisChange);
+      if (sentinel) {
+        void sentinel.release();
+      }
+    };
+  }, [slideshowPlaying]);
+
+  // Cleanup speech on unmount
+  useEffect(() => {
+    return () => {
+      haltSpeech();
+    };
+  }, [haltSpeech]);
+
+  // Slideshow progression engine:
+  // - Voiced mode: wait until speech finishes (+ brief natural breath), then advance
+  // - Silent mode: wait configured flip/next delay, then advance
+  useEffect(() => {
+    if (slideshowMode === 'off' || !activeEntry) {
+      setSlideProgress((prev) =>
+        prev.mode === 'idle' ? prev : { mode: 'idle', durationMs: 0, runKey: prev.runKey + 1 }
+      );
+      return;
+    }
+
+    const useVoice = slideshowMode === 'voiced';
+    const runId = ++slideRunRef.current;
+    let stepTimer: ReturnType<typeof setTimeout> | null = null;
+    let safetyTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const clearTimers = () => {
+      if (stepTimer !== null) {
+        clearTimeout(stepTimer);
+        stepTimer = null;
+      }
+      if (safetyTimer !== null) {
+        clearTimeout(safetyTimer);
+        safetyTimer = null;
+      }
+    };
+
+    const flipDelayMs = Math.max(1, settings.slideshowFlipDelaySec ?? 3) * 1000;
+    const nextDelayMs = Math.max(1, settings.slideshowNextDelaySec ?? 4) * 1000;
+    const speakExampleOnBack = settings.slideshowSpeakExample ?? true;
+
+    const scheduleAction = (delayMs: number, action: () => void) => {
+      clearTimers();
+      setSlideProgress({ mode: 'timer', durationMs: delayMs, runKey: runId * 10 + 1 });
+      stepTimer = setTimeout(() => {
+        if (slideRunRef.current !== runId) return;
+        action();
+      }, delayMs);
+    };
+
+    if (isCombinedView) {
+      if (useVoice) {
+        setSlideProgress({ mode: 'speaking', durationMs: 0, runKey: runId * 10 });
+        const hasExample =
+          !isMeaningOnly && speakExampleOnBack && Boolean(activeEntry.exampleEn.trim());
+        const started = playSpeech('term', activeEntry.term, () => {
+          if (slideRunRef.current !== runId) return;
+          if (hasExample) {
+            scheduleAction(500, () => {
+              if (slideRunRef.current !== runId) return;
+              setSlideProgress({ mode: 'speaking', durationMs: 0, runKey: runId * 10 + 2 });
+              const exStarted = playSpeech('example', activeEntry.exampleEn, () => {
+                if (slideRunRef.current !== runId) return;
+                scheduleAction(900, advanceToNextRandom);
+              });
+              if (exStarted) {
+                safetyTimer = setTimeout(() => {
+                  if (slideRunRef.current !== runId) return;
+                  advanceToNextRandom();
+                }, 22000);
+              } else {
+                scheduleAction(nextDelayMs, advanceToNextRandom);
+              }
+            });
+          } else {
+            scheduleAction(nextDelayMs, advanceToNextRandom);
+          }
+        });
+        if (started) {
+          safetyTimer = setTimeout(() => {
+            if (slideRunRef.current !== runId) return;
+            advanceToNextRandom();
+          }, 26000);
+        } else {
+          scheduleAction(nextDelayMs, advanceToNextRandom);
+        }
+      } else {
+        scheduleAction(nextDelayMs, advanceToNextRandom);
+      }
+    } else if (!flipped) {
+      if (useVoice) {
+        setSlideProgress({ mode: 'speaking', durationMs: 0, runKey: runId * 10 });
+        const started = playSpeech('term', activeEntry.term, () => {
+          if (slideRunRef.current !== runId) return;
+          scheduleAction(700, () => setFlipped(true));
+        });
+        if (started) {
+          safetyTimer = setTimeout(() => {
+            if (slideRunRef.current !== runId) return;
+            setFlipped(true);
+          }, 10000);
+        } else {
+          scheduleAction(flipDelayMs, () => setFlipped(true));
+        }
+      } else {
+        scheduleAction(flipDelayMs, () => setFlipped(true));
+      }
+    } else if (!isMeaningOnly && useVoice && speakExampleOnBack && activeEntry.exampleEn.trim()) {
+      setSlideProgress({ mode: 'speaking', durationMs: 0, runKey: runId * 10 });
+      const started = playSpeech('example', activeEntry.exampleEn, () => {
+        if (slideRunRef.current !== runId) return;
+        scheduleAction(900, advanceToNextRandom);
+      });
+      if (started) {
+        safetyTimer = setTimeout(() => {
+          if (slideRunRef.current !== runId) return;
+          advanceToNextRandom();
+        }, 22000);
+      } else {
+        scheduleAction(nextDelayMs, advanceToNextRandom);
+      }
+    } else {
+      scheduleAction(nextDelayMs, advanceToNextRandom);
+    }
+
+    return () => {
+      clearTimers();
+    };
+  }, [
+    activeEntry,
+    advanceToNextRandom,
+    flipped,
+    isCombinedView,
+    isMeaningOnly,
+    playSpeech,
+    settings.slideshowFlipDelaySec,
+    settings.slideshowNextDelaySec,
+    settings.slideshowSpeakExample,
+    slideshowMode,
+  ]);
+
+  const handleRefreshRandom = useCallback(() => {
+    setSlideshowMode('off');
+    haltSpeech();
+    advanceToNextRandom();
+  }, [advanceToNextRandom, haltSpeech]);
+
   const handleGoBack = useCallback(() => {
+    setSlideshowMode('off');
+    haltSpeech();
     // Walk back to the most recent history card that is still in selected levels & types & unmarked
     const levelSet = new Set<CEFRLevel>(selectedLevels);
     const typeSet = new Set<EntryType>(selectedTypes);
@@ -214,6 +580,8 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
   const handleClassify = useCallback(
     (bucket: CardBucket) => {
       if (!activeEntry) return;
+      setSlideshowMode('off');
+      haltSpeech();
       const prevBucket = progress[activeEntry.id]?.bucket ?? null;
       const remaining = eligibleEntries.filter((e) => e.id !== activeEntry.id);
       const next = pickRandomFrom(remaining, activeEntry.id);
@@ -229,11 +597,12 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
       setCurrentId(next ? next.id : null);
       setFlipped(false);
     },
-    [activeEntry, eligibleEntries, onSetBucket, pickRandomFrom, progress]
+    [activeEntry, eligibleEntries, haltSpeech, onSetBucket, pickRandomFrom, progress]
   );
 
   const handleUndo = useCallback(() => {
     if (!lastAction) return;
+    setSlideshowMode('off');
     onSetBucket(lastAction.entryId, lastAction.previousBucket);
     const entry = entryMap.get(lastAction.entryId);
     if (
@@ -256,7 +625,9 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
       if (!activeEntry) return;
 
       if (e.code === 'Space' || e.key === 'Enter') {
+        if (isCombinedView) return;
         e.preventDefault();
+        setSlideshowMode('off');
         setFlipped((f) => !f);
       } else if (e.key === '1') {
         e.preventDefault();
@@ -273,14 +644,23 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         handleGoBack();
+      } else if (e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        handleToggleSlideshow('silent');
+      } else if (e.key.toLowerCase() === 'v') {
+        e.preventDefault();
+        handleToggleSlideshow('voiced');
       } else if (e.key.toLowerCase() === 'a') {
         e.preventDefault();
-        speakEnglish(flipped ? activeEntry.exampleEn : activeEntry.term, {
-          accent: settings.accent,
-          rate: settings.speechRate,
-          gender: settings.voiceGender,
-          voiceURI: settings.voiceURI,
-        });
+        if (isMeaningOnly) {
+          playSpeech('term', activeEntry.term);
+        } else if (isCombinedView) {
+          playCombinedListen(activeEntry);
+        } else if (flipped) {
+          playSpeech('example', activeEntry.exampleEn);
+        } else {
+          playSpeech('term', activeEntry.term);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -291,10 +671,11 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
     handleClassify,
     handleGoBack,
     handleRefreshRandom,
-    settings.accent,
-    settings.speechRate,
-    settings.voiceGender,
-    settings.voiceURI,
+    handleToggleSlideshow,
+    isCombinedView,
+    isMeaningOnly,
+    playCombinedListen,
+    playSpeech,
   ]);
 
   const allLevelsChecked = selectedLevels.length === CEFR_LEVELS.length;
@@ -303,9 +684,9 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
   const selectedTypeSet = useMemo(() => new Set<EntryType>(selectedTypes), [selectedTypes]);
 
   return (
-    <div className="w-full max-w-2xl mx-auto space-y-1.5 animate-fade-in">
+    <div className="w-full max-w-2xl mx-auto flex-1 min-h-0 flex flex-col gap-1.5 animate-fade-in">
       {/* Compact Level & Type Checkboxes (Flush with Card Width) */}
-      <section className="w-full space-y-1.5">
+      <section className="w-full space-y-1.5 shrink-0">
         {/* Levels */}
         <div className="grid w-full grid-cols-6 gap-1">
           {CEFR_LEVELS.map((lvl) => {
@@ -379,7 +760,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
 
       {/* Main Random Card Stage */}
       {selectedLevels.length === 0 || selectedTypes.length === 0 ? (
-        <div className="flex flex-col items-center justify-center text-center min-h-[224px] sm:min-h-[280px] py-6 px-4 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-3">
+        <div className="flex-1 min-h-[160px] flex flex-col items-center justify-center text-center py-6 px-4 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-3 overflow-y-auto">
           <h2 className="text-lg font-semibold text-[#14181F] dark:text-[#EDF1F7]">
             {selectedLevels.length === 0 ? 'En az bir seviye seçin' : 'En az bir tür seçin'}
           </h2>
@@ -398,7 +779,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
           </button>
         </div>
       ) : !activeEntry ? (
-        <div className="flex flex-col items-center justify-center text-center min-h-[224px] sm:min-h-[280px] py-6 px-4 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-3">
+        <div className="flex-1 min-h-[160px] flex flex-col items-center justify-center text-center py-6 px-4 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] space-y-3 overflow-y-auto">
           <div className="w-11 h-11 rounded-full bg-[#ECFDF5] dark:bg-[#0F291E] text-[#059669] dark:text-[#6EE7B7] mx-auto flex items-center justify-center">
             <CheckCircle2 className="w-6 h-6" />
           </div>
@@ -431,11 +812,256 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
           </div>
         </div>
       ) : (
-        <div className="space-y-1.5">
-          {/* Flip Flashcard */}
-          <div className="flashcard-scene">
+        <div className="flex-1 min-h-0 flex flex-col gap-1.5">
+          {/* Flip Flashcard — Flexible Height */}
+          <div className="flashcard-scene relative flex-1 min-h-[160px] w-full">
+            {slideshowPlaying && slideProgress.mode !== 'idle' && (
+              <div
+                aria-hidden="true"
+                className="absolute top-0 left-0 right-0 z-20 h-[2px] bg-[#E4E7EC]/60 dark:bg-[#242F3D]/60 overflow-hidden rounded-t-xl pointer-events-none"
+              >
+                <div
+                  key={slideProgress.runKey}
+                  className={`h-full w-full bg-[#4F8FF7] dark:bg-[#74A8FA] ${
+                    slideProgress.mode === 'timer'
+                      ? 'animate-slide-progress'
+                      : 'animate-pulse opacity-70'
+                  }`}
+                  style={
+                    slideProgress.mode === 'timer'
+                      ? { animationDuration: `${slideProgress.durationMs}ms` }
+                      : undefined
+                  }
+                />
+              </div>
+            )}
+            {isCombinedView ? (
+              /* Combined Stacked View (Front + Back together) */
+              <div className="absolute inset-0 flex flex-col px-3.5 sm:px-5 pt-1 pb-2.5 sm:pt-1.5 sm:pb-3 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] overflow-y-auto">
+                <div className="flex items-center justify-between gap-2 min-h-[22px] leading-none shrink-0">
+                  <span className="text-xs text-[#526071] dark:text-[#94A3B8] truncate">
+                    {activeEntry.level} <span aria-hidden="true">·</span>{' '}
+                    {ENTRY_TYPE_LABELS[activeEntry.type]} <span aria-hidden="true">·</span>{' '}
+                    {activeEntry.partOfSpeech}
+                  </span>
+                  <div className="flex items-center gap-0.5 shrink-0 -mr-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleViewMode();
+                      }}
+                      aria-pressed={viewToggleMeta.pressed}
+                      aria-label={viewToggleMeta.label}
+                      title={viewToggleMeta.title}
+                      className={`min-h-[26px] min-w-[26px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${viewToggleMeta.className}`}
+                    >
+                      <viewToggleMeta.Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleSlideshow('silent');
+                      }}
+                      aria-pressed={slideshowMode === 'silent'}
+                      aria-label={
+                        slideshowMode === 'silent'
+                          ? 'Sessiz slideshow duraklat (S)'
+                          : 'Sessiz slideshow başlat (S)'
+                      }
+                      title={
+                        slideshowMode === 'silent'
+                          ? 'Sessiz slideshow duraklat (S)'
+                          : 'Sessiz slideshow başlat (S)'
+                      }
+                      className={`min-h-[26px] min-w-[26px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${
+                        slideshowMode === 'silent'
+                          ? 'text-[#357ABD] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
+                          : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                      }`}
+                    >
+                      {slideshowMode === 'silent' ? (
+                        <Pause className="w-3.5 h-3.5" fill="currentColor" aria-hidden="true" />
+                      ) : (
+                        <Play className="w-3.5 h-3.5" fill="currentColor" aria-hidden="true" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleSlideshow('voiced');
+                      }}
+                      aria-pressed={slideshowMode === 'voiced'}
+                      aria-label={
+                        slideshowMode === 'voiced'
+                          ? 'Sesli slideshow duraklat (V)'
+                          : 'Sesli slideshow başlat (V)'
+                      }
+                      title={
+                        slideshowMode === 'voiced'
+                          ? 'Sesli slideshow duraklat (V)'
+                          : 'Sesli slideshow başlat (V)'
+                      }
+                      className={`inline-flex items-center justify-center gap-0.5 min-h-[26px] px-1.5 rounded-md transition-colors shrink-0 cursor-pointer ${
+                        slideshowMode === 'voiced'
+                          ? 'text-[#357ABD] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
+                          : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                      }`}
+                    >
+                      {slideshowMode === 'voiced' ? (
+                        <Pause className="w-3 h-3" fill="currentColor" aria-hidden="true" />
+                      ) : (
+                        <Play className="w-3 h-3" fill="currentColor" aria-hidden="true" />
+                      )}
+                      <Volume2 className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleFavorite(activeEntry.id);
+                      }}
+                      aria-pressed={Boolean(progress[activeEntry.id]?.favorite)}
+                      aria-label={
+                        progress[activeEntry.id]?.favorite
+                          ? `${activeEntry.term} favorilerden çıkar`
+                          : `${activeEntry.term} favorilere ekle`
+                      }
+                      title={
+                        progress[activeEntry.id]?.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'
+                      }
+                      className={`min-h-[26px] min-w-[26px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${
+                        progress[activeEntry.id]?.favorite
+                          ? 'text-[#B45309] dark:text-[#FBBF24] hover:bg-[#FEF3C7]/70 dark:hover:bg-[#2E2208]'
+                          : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                      }`}
+                    >
+                      <Bookmark
+                        className="w-4 h-4"
+                        fill={progress[activeEntry.id]?.favorite ? 'currentColor' : 'none'}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Top Section: Front Content */}
+                <div
+                  className={`text-center shrink-0 ${
+                    isMeaningOnly ? 'space-y-1.5 mt-auto pb-3 sm:pb-4' : 'space-y-1 py-2.5 sm:py-3.5'
+                  }`}
+                >
+                  <div className="inline-flex items-center justify-center gap-1.5 max-w-full px-1">
+                    <h2
+                      className={`leading-tight font-semibold text-[#14181F] dark:text-[#EDF1F7] break-words ${
+                        isMeaningOnly
+                          ? 'text-[clamp(1.75rem,5vw,2.65rem)]'
+                          : 'text-[clamp(1.6rem,4.6vw,2.35rem)]'
+                      }`}
+                    >
+                      {activeEntry.term}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => playSpeech('term', activeEntry.term)}
+                      className={`min-h-[30px] min-w-[30px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${
+                        speakingTarget === 'term'
+                          ? 'text-[#357ABD] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
+                          : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                      }`}
+                      aria-label="Kelimeyi dinle"
+                      title="Kelimeyi dinle"
+                    >
+                      <Volume2
+                        className={`w-4 h-4 ${speakingTarget === 'term' ? 'animate-speaker-vibe' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
+                  <p className="text-xs text-[#64748B] dark:text-[#8E9CAD]">
+                    {activeEntry.ipa ? (
+                      <span className="font-mono">{activeEntry.ipa}</span>
+                    ) : null}
+                    {activeEntry.ipa && activeEntry.topic ? <span aria-hidden="true"> · </span> : null}
+                    <span>{activeEntry.topic}</span>
+                  </p>
+                </div>
+
+                {/* Divider & Back Content */}
+                {isMeaningOnly ? (
+                  <div className="border-t border-[#E8ECF0] dark:border-[#242F3D] pt-3 sm:pt-4 pb-2 mb-auto text-center space-y-1.5">
+                    <h3 className="text-2xl sm:text-3xl font-semibold text-[#357ABD] dark:text-[#85B4FB] break-words">
+                      {activeEntry.trMeaning}
+                    </h3>
+                    {activeEntry.altMeanings && activeEntry.altMeanings.length > 0 && (
+                      <p className="text-xs sm:text-sm text-[#526071] dark:text-[#94A3B8]">
+                        {activeEntry.altMeanings.join(' · ')}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                <div className="border-t border-[#E8ECF0] dark:border-[#242F3D] pt-2.5 sm:pt-3 space-y-2.5 my-auto">
+                  <div>
+                    <h3 className="text-xl sm:text-2xl font-semibold text-[#357ABD] dark:text-[#85B4FB]">
+                      {activeEntry.trMeaning}
+                    </h3>
+                    {activeEntry.altMeanings && activeEntry.altMeanings.length > 0 && (
+                      <p className="text-xs text-[#526071] dark:text-[#94A3B8] mt-0.5">
+                        Diğer anlamlar: {activeEntry.altMeanings.join(', ')}
+                      </p>
+                    )}
+                  </div>
+
+                  <p className="text-sm text-[#394654] dark:text-[#C5D0DC] leading-relaxed">
+                    {activeEntry.enDefinition}
+                  </p>
+
+                  <div className="pt-2.5 border-t border-[#F1F4F7] dark:border-[#1E2733] space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-medium text-[#14181F] dark:text-[#EDF1F7]">
+                        “{activeEntry.exampleEn}”
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => playSpeech('example', activeEntry.exampleEn)}
+                        className={`min-h-[30px] min-w-[30px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${
+                          speakingTarget === 'example'
+                            ? 'text-[#357ABD] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
+                            : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                        }`}
+                        aria-label="Örnek cümleyi dinle"
+                        title="Örnek cümleyi dinle"
+                      >
+                        <Volume2
+                          className={`w-3.5 h-3.5 ${speakingTarget === 'example' ? 'animate-speaker-vibe' : ''}`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </div>
+                    <p className="text-xs text-[#526071] dark:text-[#94A3B8]">
+                      {activeEntry.exampleTr}
+                    </p>
+                  </div>
+
+                  {activeEntry.usageNote && (
+                    <p className="text-xs leading-relaxed text-[#7C4A03] dark:text-[#FCD34D] bg-[#FFFBEB] dark:bg-[#2A1E0A] px-3 py-2 rounded-lg">
+                      <strong>Not:</strong> {activeEntry.usageNote}
+                    </p>
+                  )}
+
+                  {activeEntry.related && activeEntry.related.length > 0 && (
+                    <p className="text-xs text-[#526071] dark:text-[#94A3B8]">
+                      <span className="font-medium text-[#394654] dark:text-[#C5D0DC]">İlişkili:</span>{' '}
+                      {activeEntry.related.join(' · ')}
+                    </p>
+                  )}
+                </div>
+                )}
+              </div>
+            ) : (
             <div
-              className={`flashcard-inner relative w-full min-h-[224px] sm:min-h-[280px] ${
+              className={`flashcard-inner absolute inset-0 w-full h-full ${
                 flipped ? 'is-flipped' : ''
               }`}
             >
@@ -443,15 +1069,19 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
               <div
                 role="button"
                 tabIndex={0}
-                onClick={() => setFlipped(true)}
+                onClick={() => {
+                  setSlideshowMode('off');
+                  setFlipped(true);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
+                    setSlideshowMode('off');
                     setFlipped(true);
                   }
                 }}
                 aria-label="Cevabı görmek için karta dokun"
-                className="flashcard-face absolute inset-0 flex flex-col justify-between px-3.5 sm:px-5 pt-1 pb-2.5 sm:pt-1.5 sm:pb-3 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] cursor-pointer"
+                className="flashcard-face absolute inset-0 flex flex-col justify-between px-3.5 sm:px-5 pt-1 pb-2.5 sm:pt-1.5 sm:pb-3 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] overflow-hidden cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2 min-h-[22px] leading-none">
                   <span className="text-xs text-[#526071] dark:text-[#94A3B8] truncate">
@@ -459,38 +1089,133 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                     {ENTRY_TYPE_LABELS[activeEntry.type]} <span aria-hidden="true">·</span>{' '}
                     {activeEntry.topic}
                   </span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleFavorite(activeEntry.id);
-                    }}
-                    aria-pressed={Boolean(progress[activeEntry.id]?.favorite)}
-                    aria-label={
-                      progress[activeEntry.id]?.favorite
-                        ? `${activeEntry.term} favorilerden çıkar`
-                        : `${activeEntry.term} favorilere ekle`
-                    }
-                    title={
-                      progress[activeEntry.id]?.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'
-                    }
-                    className={`min-h-[26px] min-w-[26px] -mr-1 flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${
-                      progress[activeEntry.id]?.favorite
-                        ? 'text-[#B45309] dark:text-[#FBBF24] hover:bg-[#FEF3C7]/70 dark:hover:bg-[#2E2208]'
-                        : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
-                    }`}
-                  >
-                    <Bookmark
-                      className="w-4 h-4"
-                      fill={progress[activeEntry.id]?.favorite ? 'currentColor' : 'none'}
-                    />
-                  </button>
+                  <div className="flex items-center gap-0.5 shrink-0 -mr-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleViewMode();
+                      }}
+                      aria-pressed={viewToggleMeta.pressed}
+                      aria-label={viewToggleMeta.label}
+                      title={viewToggleMeta.title}
+                      className={`min-h-[26px] min-w-[26px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${viewToggleMeta.className}`}
+                    >
+                      <viewToggleMeta.Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleSlideshow('silent');
+                      }}
+                      aria-pressed={slideshowMode === 'silent'}
+                      aria-label={
+                        slideshowMode === 'silent'
+                          ? 'Sessiz slideshow duraklat (S)'
+                          : 'Sessiz slideshow başlat (S)'
+                      }
+                      title={
+                        slideshowMode === 'silent'
+                          ? 'Sessiz slideshow duraklat (S)'
+                          : 'Sessiz slideshow başlat (S)'
+                      }
+                      className={`min-h-[26px] min-w-[26px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${
+                        slideshowMode === 'silent'
+                          ? 'text-[#357ABD] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
+                          : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                      }`}
+                    >
+                      {slideshowMode === 'silent' ? (
+                        <Pause className="w-3.5 h-3.5" fill="currentColor" aria-hidden="true" />
+                      ) : (
+                        <Play className="w-3.5 h-3.5" fill="currentColor" aria-hidden="true" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleSlideshow('voiced');
+                      }}
+                      aria-pressed={slideshowMode === 'voiced'}
+                      aria-label={
+                        slideshowMode === 'voiced'
+                          ? 'Sesli slideshow duraklat (V)'
+                          : 'Sesli slideshow başlat (V)'
+                      }
+                      title={
+                        slideshowMode === 'voiced'
+                          ? 'Sesli slideshow duraklat (V)'
+                          : 'Sesli slideshow başlat (V)'
+                      }
+                      className={`inline-flex items-center justify-center gap-0.5 min-h-[26px] px-1.5 rounded-md transition-colors shrink-0 cursor-pointer ${
+                        slideshowMode === 'voiced'
+                          ? 'text-[#357ABD] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
+                          : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                      }`}
+                    >
+                      {slideshowMode === 'voiced' ? (
+                        <Pause className="w-3 h-3" fill="currentColor" aria-hidden="true" />
+                      ) : (
+                        <Play className="w-3 h-3" fill="currentColor" aria-hidden="true" />
+                      )}
+                      <Volume2 className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleFavorite(activeEntry.id);
+                      }}
+                      aria-pressed={Boolean(progress[activeEntry.id]?.favorite)}
+                      aria-label={
+                        progress[activeEntry.id]?.favorite
+                          ? `${activeEntry.term} favorilerden çıkar`
+                          : `${activeEntry.term} favorilere ekle`
+                      }
+                      title={
+                        progress[activeEntry.id]?.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'
+                      }
+                      className={`min-h-[26px] min-w-[26px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${
+                        progress[activeEntry.id]?.favorite
+                          ? 'text-[#B45309] dark:text-[#FBBF24] hover:bg-[#FEF3C7]/70 dark:hover:bg-[#2E2208]'
+                          : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                      }`}
+                    >
+                      <Bookmark
+                        className="w-4 h-4"
+                        fill={progress[activeEntry.id]?.favorite ? 'currentColor' : 'none'}
+                      />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="text-center space-y-2 my-auto py-3 sm:py-5">
-                  <h2 className="text-[clamp(1.75rem,5vw,2.75rem)] leading-tight font-semibold text-[#14181F] dark:text-[#EDF1F7]">
-                    {activeEntry.term}
-                  </h2>
+                  <div className="inline-flex items-center justify-center gap-1.5 max-w-full px-1">
+                    <h2 className="text-[clamp(1.75rem,5vw,2.75rem)] leading-tight font-semibold text-[#14181F] dark:text-[#EDF1F7] break-words">
+                      {activeEntry.term}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playSpeech('term', activeEntry.term);
+                      }}
+                      className={`min-h-[32px] min-w-[32px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${
+                        speakingTarget === 'term'
+                          ? 'text-[#357ABD] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
+                          : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                      }`}
+                      aria-label="Kelimeyi dinle"
+                      title="Kelimeyi dinle"
+                    >
+                      <Volume2
+                        className={`w-4 h-4 ${speakingTarget === 'term' ? 'animate-speaker-vibe' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
                   {activeEntry.ipa && (
                     <p className="font-mono text-sm text-[#64748B] dark:text-[#8E9CAD]">
                       {activeEntry.ipa}
@@ -508,10 +1233,14 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
               <div
                 role="button"
                 tabIndex={0}
-                onClick={() => setFlipped(false)}
+                onClick={() => {
+                  setSlideshowMode('off');
+                  setFlipped(false);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
+                    setSlideshowMode('off');
                     setFlipped(false);
                   }
                 }}
@@ -524,34 +1253,123 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                     {ENTRY_TYPE_LABELS[activeEntry.type]} <span aria-hidden="true">·</span>{' '}
                     {activeEntry.partOfSpeech}
                   </span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleFavorite(activeEntry.id);
-                    }}
-                    aria-pressed={Boolean(progress[activeEntry.id]?.favorite)}
-                    aria-label={
-                      progress[activeEntry.id]?.favorite
-                        ? `${activeEntry.term} favorilerden çıkar`
-                        : `${activeEntry.term} favorilere ekle`
-                    }
-                    title={
-                      progress[activeEntry.id]?.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'
-                    }
-                    className={`min-h-[26px] min-w-[26px] -mr-1 flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${
-                      progress[activeEntry.id]?.favorite
-                        ? 'text-[#B45309] dark:text-[#FBBF24] hover:bg-[#FEF3C7]/70 dark:hover:bg-[#2E2208]'
-                        : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
-                    }`}
-                  >
-                    <Bookmark
-                      className="w-4 h-4"
-                      fill={progress[activeEntry.id]?.favorite ? 'currentColor' : 'none'}
-                    />
-                  </button>
+                  <div className="flex items-center gap-0.5 shrink-0 -mr-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleViewMode();
+                      }}
+                      aria-pressed={viewToggleMeta.pressed}
+                      aria-label={viewToggleMeta.label}
+                      title={viewToggleMeta.title}
+                      className={`min-h-[26px] min-w-[26px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${viewToggleMeta.className}`}
+                    >
+                      <viewToggleMeta.Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleSlideshow('silent');
+                      }}
+                      aria-pressed={slideshowMode === 'silent'}
+                      aria-label={
+                        slideshowMode === 'silent'
+                          ? 'Sessiz slideshow duraklat (S)'
+                          : 'Sessiz slideshow başlat (S)'
+                      }
+                      title={
+                        slideshowMode === 'silent'
+                          ? 'Sessiz slideshow duraklat (S)'
+                          : 'Sessiz slideshow başlat (S)'
+                      }
+                      className={`min-h-[26px] min-w-[26px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${
+                        slideshowMode === 'silent'
+                          ? 'text-[#357ABD] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
+                          : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                      }`}
+                    >
+                      {slideshowMode === 'silent' ? (
+                        <Pause className="w-3.5 h-3.5" fill="currentColor" aria-hidden="true" />
+                      ) : (
+                        <Play className="w-3.5 h-3.5" fill="currentColor" aria-hidden="true" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleSlideshow('voiced');
+                      }}
+                      aria-pressed={slideshowMode === 'voiced'}
+                      aria-label={
+                        slideshowMode === 'voiced'
+                          ? 'Sesli slideshow duraklat (V)'
+                          : 'Sesli slideshow başlat (V)'
+                      }
+                      title={
+                        slideshowMode === 'voiced'
+                          ? 'Sesli slideshow duraklat (V)'
+                          : 'Sesli slideshow başlat (V)'
+                      }
+                      className={`inline-flex items-center justify-center gap-0.5 min-h-[26px] px-1.5 rounded-md transition-colors shrink-0 cursor-pointer ${
+                        slideshowMode === 'voiced'
+                          ? 'text-[#357ABD] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
+                          : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                      }`}
+                    >
+                      {slideshowMode === 'voiced' ? (
+                        <Pause className="w-3 h-3" fill="currentColor" aria-hidden="true" />
+                      ) : (
+                        <Play className="w-3 h-3" fill="currentColor" aria-hidden="true" />
+                      )}
+                      <Volume2 className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleFavorite(activeEntry.id);
+                      }}
+                      aria-pressed={Boolean(progress[activeEntry.id]?.favorite)}
+                      aria-label={
+                        progress[activeEntry.id]?.favorite
+                          ? `${activeEntry.term} favorilerden çıkar`
+                          : `${activeEntry.term} favorilere ekle`
+                      }
+                      title={
+                        progress[activeEntry.id]?.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'
+                      }
+                      className={`min-h-[26px] min-w-[26px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${
+                        progress[activeEntry.id]?.favorite
+                          ? 'text-[#B45309] dark:text-[#FBBF24] hover:bg-[#FEF3C7]/70 dark:hover:bg-[#2E2208]'
+                          : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                      }`}
+                    >
+                      <Bookmark
+                        className="w-4 h-4"
+                        fill={progress[activeEntry.id]?.favorite ? 'currentColor' : 'none'}
+                      />
+                    </button>
+                  </div>
                 </div>
 
+                {isMeaningOnly ? (
+                  <div className="text-center space-y-2 my-auto py-3 sm:py-5">
+                    <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#8E9CAD]">
+                      {activeEntry.term}
+                    </p>
+                    <h2 className="text-[clamp(1.7rem,5vw,2.5rem)] leading-tight font-semibold text-[#357ABD] dark:text-[#85B4FB] break-words">
+                      {activeEntry.trMeaning}
+                    </h2>
+                    {activeEntry.altMeanings && activeEntry.altMeanings.length > 0 && (
+                      <p className="text-xs sm:text-sm text-[#526071] dark:text-[#94A3B8]">
+                        {activeEntry.altMeanings.join(' · ')}
+                      </p>
+                    )}
+                  </div>
+                ) : (
                 <div className="space-y-3 py-2">
                   <div>
                     <p className="text-xs text-[#64748B] dark:text-[#8E9CAD]">{activeEntry.term}</p>
@@ -578,17 +1396,20 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          speakEnglish(activeEntry.exampleEn, {
-                            accent: settings.accent,
-                            rate: settings.speechRate,
-                            gender: settings.voiceGender,
-                            voiceURI: settings.voiceURI,
-                          });
+                          playSpeech('example', activeEntry.exampleEn);
                         }}
-                        className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-md text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] shrink-0 cursor-pointer"
+                        className={`min-h-[32px] min-w-[32px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${
+                          speakingTarget === 'example'
+                            ? 'text-[#357ABD] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
+                            : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
+                        }`}
                         aria-label="Örnek cümleyi dinle"
+                        title="Örnek cümleyi dinle"
                       >
-                        <Volume2 className="w-3.5 h-3.5" />
+                        <Volume2
+                          className={`w-3.5 h-3.5 ${speakingTarget === 'example' ? 'animate-speaker-vibe' : ''}`}
+                          aria-hidden="true"
+                        />
                       </button>
                     </div>
                     <p className="text-xs text-[#526071] dark:text-[#94A3B8]">
@@ -609,14 +1430,16 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                     </p>
                   )}
                 </div>
+                )}
 
                 <div className="h-1" aria-hidden="true" />
               </div>
             </div>
+            )}
           </div>
 
           {/* 3 Main Classification Buttons */}
-          <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => handleClassify('to_study')}
@@ -652,7 +1475,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
           </div>
 
           {/* Refresh Random, Back, Flip & Listen Strip */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={handleGoBack}
@@ -677,15 +1500,35 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
 
             <button
               type="button"
-              onClick={() => setFlipped((f) => !f)}
-              aria-pressed={flipped}
-              className={`inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[54px] min-w-[48px] sm:min-w-[52px] px-1.5 sm:px-3.5 rounded-xl border text-[10px] sm:text-sm font-medium transition-colors cursor-pointer shrink-0 ${
-                flipped
-                  ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#357ABD] dark:text-[#85B4FB]'
-                  : 'border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] hover:text-[#357ABD] dark:hover:text-[#85B4FB]'
+              onClick={() => {
+                setSlideshowMode('off');
+                setFlipped((f) => !f);
+              }}
+              disabled={isCombinedView}
+              aria-pressed={!isCombinedView && flipped}
+              className={`inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[54px] min-w-[48px] sm:min-w-[52px] px-1.5 sm:px-3.5 rounded-xl border text-[10px] sm:text-sm font-medium transition-colors shrink-0 ${
+                isCombinedView
+                  ? 'border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] opacity-40 cursor-not-allowed'
+                  : flipped
+                  ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#357ABD] dark:text-[#85B4FB] cursor-pointer'
+                  : 'border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] hover:text-[#357ABD] dark:hover:text-[#85B4FB] cursor-pointer'
               }`}
-              aria-label={flipped ? 'Kartın ön yüzünü göster' : 'Kartı çevir ve anlamını göster'}
-              title="Çevir (Boşluk)"
+              aria-label={
+                isMeaningOnly
+                  ? 'Sade görünümde kelime ve anlam birlikte açık'
+                  : isCombinedView
+                  ? 'Alt alta görünümde tüm bilgiler açık'
+                  : flipped
+                  ? 'Kartın ön yüzünü göster'
+                  : 'Kartı çevir ve anlamını göster'
+              }
+              title={
+                isMeaningOnly
+                  ? 'Sade görünümde kelime ve anlam birlikte açık'
+                  : isCombinedView
+                  ? 'Alt alta görünümde tüm bilgiler açık'
+                  : 'Çevir (Boşluk)'
+              }
             >
               <Repeat2 className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
               <span className="leading-none">Çevir</span>
@@ -693,19 +1536,45 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
 
             <button
               type="button"
-              onClick={() =>
-                speakEnglish(flipped ? activeEntry.exampleEn : activeEntry.term, {
-                  accent: settings.accent,
-                  rate: settings.speechRate,
-                  gender: settings.voiceGender,
-                  voiceURI: settings.voiceURI,
-                })
+              onClick={() => {
+                if (isMeaningOnly) {
+                  playSpeech('term', activeEntry.term);
+                } else if (isCombinedView) {
+                  playCombinedListen(activeEntry);
+                } else if (flipped) {
+                  playSpeech('example', activeEntry.exampleEn);
+                } else {
+                  playSpeech('term', activeEntry.term);
+                }
+              }}
+              className={`inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[54px] min-w-[48px] sm:min-w-[52px] px-1.5 sm:px-3.5 rounded-xl border text-[10px] sm:text-sm font-medium transition-colors cursor-pointer shrink-0 ${
+                speakingTarget !== null
+                  ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#357ABD] dark:text-[#85B4FB]'
+                  : 'border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] hover:text-[#357ABD] dark:hover:text-[#85B4FB]'
+              }`}
+              aria-label={
+                isMeaningOnly
+                  ? 'Telaffuzu dinle (A)'
+                  : isCombinedView
+                  ? 'Kelimeyi ve örnek cümleyi dinle (A)'
+                  : flipped
+                  ? 'Örnek cümleyi dinle (A)'
+                  : 'Telaffuzu dinle (A)'
               }
-              className="inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[54px] min-w-[48px] sm:min-w-[52px] px-1.5 sm:px-3.5 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[10px] sm:text-sm font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] hover:text-[#357ABD] dark:hover:text-[#85B4FB] transition-colors cursor-pointer shrink-0"
-              aria-label={flipped ? 'Örnek cümleyi dinle (A)' : 'Telaffuzu dinle (A)'}
-              title={flipped ? 'Örnek cümleyi dinle (A)' : 'Dinle (A)'}
+              title={
+                isMeaningOnly
+                  ? 'Dinle (A)'
+                  : isCombinedView
+                  ? 'Kelimeyi ve örnek cümleyi dinle (A)'
+                  : flipped
+                  ? 'Örnek cümleyi dinle (A)'
+                  : 'Dinle (A)'
+              }
             >
-              <Volume2 className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+              <Volume2
+                className={`w-4 h-4 sm:w-5 sm:h-5 ${speakingTarget !== null ? 'animate-speaker-vibe' : ''}`}
+                aria-hidden="true"
+              />
               <span className="leading-none">Dinle</span>
             </button>
           </div>
@@ -714,7 +1583,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
           {lastAction && (
             <div
               role="status"
-              className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] text-xs"
+              className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] text-xs shrink-0"
             >
               <span className="text-[#526071] dark:text-[#94A3B8] truncate">
                 <strong className="text-[#14181F] dark:text-[#EDF1F7]">{lastAction.term}</strong> →{' '}
@@ -734,7 +1603,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
       )}
 
       {/* Quick 3-Bucket Summary Links */}
-      <section className="grid grid-cols-3 gap-1.5 sm:gap-2.5 pt-0.5">
+      <section className="grid grid-cols-3 gap-1.5 sm:gap-2.5 shrink-0">
         {(
           [
             { id: 'to_study' as const, label: 'Çalışılacak', count: counts.to_study, accent: 'text-[#92400E] dark:text-[#FCD34D]' },

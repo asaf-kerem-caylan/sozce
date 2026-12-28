@@ -473,6 +473,128 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
               className="w-5 h-5 accent-[#4F8FF7]"
             />
           </label>
+
+          <div className="md:col-span-2 pt-4 border-t border-[#EBEEF2] dark:border-[#222C38] space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#EBEEF2] dark:border-[#222C38]">
+              <div>
+                <p className="text-sm font-medium text-[#14181F] dark:text-[#EDF1F7]">Kart görünümü</p>
+                <p className="text-xs text-[#64748B] dark:text-[#8E9CAD]">
+                  Çevirmeli tek yüz, ön–arka alt alta veya sade (yalnızca kelime → anlam)
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#EBEEF2] dark:bg-[#19212C] self-start sm:self-auto">
+                {(
+                  [
+                    {
+                      id: 'flip',
+                      label: 'Çevirmeli',
+                      patch: { cardViewMode: 'flip' as const, meaningOnlyMode: false },
+                    },
+                    {
+                      id: 'combined',
+                      label: 'Alt alta',
+                      patch: { cardViewMode: 'combined' as const, meaningOnlyMode: false },
+                    },
+                    {
+                      id: 'simple',
+                      label: 'Sade',
+                      patch: { cardViewMode: 'combined' as const, meaningOnlyMode: true },
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const activeMode = settings.meaningOnlyMode
+                    ? 'simple'
+                    : settings.cardViewMode === 'combined'
+                      ? 'combined'
+                      : 'flip';
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onUpdateSettings(opt.patch)}
+                      className={`min-h-[34px] px-3 text-xs font-medium rounded-md cursor-pointer transition-colors ${
+                        activeMode === opt.id
+                          ? 'bg-white dark:bg-[#273241] text-[#14181F] dark:text-[#EDF1F7] shadow-sm'
+                          : 'text-[#526071] dark:text-[#94A3B8] hover:text-[#14181F] dark:hover:text-[#EDF1F7]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <h3 className="text-sm font-semibold text-[#14181F] dark:text-[#EDF1F7]">
+                Slideshow (otomatik geçiş)
+              </h3>
+              <p className="text-xs text-[#64748B] dark:text-[#8E9CAD] mt-0.5">
+                Sesli oynat butonunda okuma bittiğinde geçer; sessiz oynat butonunda aşağıdaki bekleme sürelerini kullanır.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <label htmlFor="slideshow-flip-delay" className="font-medium text-[#14181F] dark:text-[#EDF1F7]">
+                    Çeviriye geçiş süresi
+                  </label>
+                  <span className="font-mono text-xs tabular-nums text-[#3674DE] dark:text-[#85B4FB]">
+                    {settings.slideshowFlipDelaySec ?? 3} sn
+                  </span>
+                </div>
+                <input
+                  id="slideshow-flip-delay"
+                  type="range"
+                  min={1}
+                  max={10}
+                  step={1}
+                  value={settings.slideshowFlipDelaySec ?? 3}
+                  onChange={(e) => onUpdateSettings({ slideshowFlipDelaySec: Number(e.target.value) })}
+                  className="w-full accent-[#4F8FF7]"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <label htmlFor="slideshow-next-delay" className="font-medium text-[#14181F] dark:text-[#EDF1F7]">
+                    Sonraki karta geçiş süresi
+                  </label>
+                  <span className="font-mono text-xs tabular-nums text-[#3674DE] dark:text-[#85B4FB]">
+                    {settings.slideshowNextDelaySec ?? 4} sn
+                  </span>
+                </div>
+                <input
+                  id="slideshow-next-delay"
+                  type="range"
+                  min={1}
+                  max={15}
+                  step={1}
+                  value={settings.slideshowNextDelaySec ?? 4}
+                  onChange={(e) => onUpdateSettings({ slideshowNextDelaySec: Number(e.target.value) })}
+                  className="w-full accent-[#4F8FF7]"
+                />
+              </div>
+
+              <label className="md:col-span-2 flex items-center justify-between gap-4 cursor-pointer">
+                <div>
+                  <p className="text-sm font-medium text-[#14181F] dark:text-[#EDF1F7]">
+                    Sesli slideshow’da örnek cümleyi oku
+                  </p>
+                  <p className="text-xs text-[#64748B] dark:text-[#8E9CAD]">
+                    Sesli oynat modunda çeviri yüzünde İngilizce örnek cümleyi de okur
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.slideshowSpeakExample ?? true}
+                  onChange={(e) => onUpdateSettings({ slideshowSpeakExample: e.target.checked })}
+                  className="w-5 h-5 accent-[#4F8FF7]"
+                />
+              </label>
+            </div>
+          </div>
         </div>
       </section>
 

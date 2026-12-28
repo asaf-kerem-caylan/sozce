@@ -73,7 +73,8 @@
   .flashcard-inner {
     transition: none;
   }
-  .animate-fade-in {
+  .animate-fade-in,
+  .animate-speaker-vibe {
     animation: none !important;
   }
 }
@@ -91,6 +92,45 @@
 
 .animate-fade-in {
   animation: fadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes slideProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-slide-progress {
+  transform-origin: left center;
+  animation-name: slideProgress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes speakerVibe {
+  0%, 100% {
+    transform: translateX(0) scale(1);
+  }
+  20% {
+    transform: translateX(-1px) scale(1.14);
+  }
+  40% {
+    transform: translateX(1.2px) scale(1.06);
+  }
+  60% {
+    transform: translateX(-0.8px) scale(1.16);
+  }
+  80% {
+    transform: translateX(0.8px) scale(1.04);
+  }
+}
+
+.animate-speaker-vibe {
+  animation: speakerVibe 380ms ease-in-out infinite;
+  will-change: transform;
 }
 
 /* Safe area padding for iOS standalone PWA */

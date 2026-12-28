@@ -5,6 +5,8 @@ export interface SpeechOptions {
   rate?: number;
   gender?: VoiceGender;
   voiceURI?: string;
+  onStart?: () => void;
+  onEnd?: () => void;
 }
 
 // Known English male voice name hints across Chrome, Edge/Windows, macOS/iOS, Android
@@ -166,15 +168,107 @@ export function pickBestVoice(
   return { voice: best, matchedGender };
 }
 
+type WebkitWindow = Window & {
+  webkitAudioContext?: typeof AudioContext;
+};
+
+let audioCtx: AudioContext | null = null;
+let pendingSpeakTimer: ReturnType<typeof setTimeout> | null = null;
+let activeUtterance: SpeechSynthesisUtterance | null = null;
+let speakSeq = 0;
+let lastAudioActiveAt = 0;
+let hasUnlockedSynth = false;
+
+const COLD_IDLE_MS = 3000;
+const COLD_START_DELAY_MS = 160;
+const CANCEL_SETTLE_DELAY_MS = 90;
+
+/**
+ * Plays a short silent Web Audio buffer inside the user gesture to wake up
+ * mobile speaker / Bluetooth audio routes before TTS emits the first phoneme.
+ */
+function warmUpAudioOutput(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const AudioContextCtor =
+      window.AudioContext || (window as WebkitWindow).webkitAudioContext;
+    if (!AudioContextCtor) return;
+
+    if (!audioCtx || audioCtx.state === 'closed') {
+      audioCtx = new AudioContextCtor();
+    }
+    if (audioCtx.state === 'suspended') {
+      void audioCtx.resume();
+    }
+
+    // 0.6s of zeros keeps the hardware output open across TTS startup without any sound
+    const sampleCount = Math.max(1, Math.floor(audioCtx.sampleRate * 0.6));
+    const buffer = audioCtx.createBuffer(1, sampleCount, audioCtx.sampleRate);
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(audioCtx.destination);
+    source.start(0);
+  } catch {
+    // Ignore audio context failures on restricted browsers
+  }
+}
+
+export function stopSpeaking(): void {
+  speakSeq += 1;
+  if (pendingSpeakTimer !== null) {
+    clearTimeout(pendingSpeakTimer);
+    pendingSpeakTimer = null;
+  }
+  activeUtterance = null;
+  if (!isSpeechSupported()) return;
+  try {
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      window.speechSynthesis.cancel();
+    }
+  } catch {
+    // Ignore cancel failures
+  }
+}
+
 export function speakEnglish(text: string, options: SpeechOptions = {}): boolean {
   if (!isSpeechSupported()) return false;
+  const cleanText = text.trim();
+  if (!cleanText) return false;
+
   const accent = options.accent ?? 'en-GB';
   const rate = options.rate ?? 0.95;
   const gender = options.gender ?? 'male';
+  const onStart = options.onStart;
+  const onEnd = options.onEnd;
+  const synth = window.speechSynthesis;
+  const seq = ++speakSeq;
+
+  if (pendingSpeakTimer !== null) {
+    clearTimeout(pendingSpeakTimer);
+    pendingSpeakTimer = null;
+  }
+
+  let finished = false;
+  const notifyEnd = () => {
+    if (finished) return;
+    finished = true;
+    if (seq === speakSeq) {
+      onEnd?.();
+    }
+  };
 
   try {
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
+    // Wake mobile speaker / Bluetooth DAC immediately on user gesture
+    warmUpAudioOutput();
+
+    if (synth.paused) {
+      synth.resume();
+    }
+
+    const wasBusy = synth.speaking || synth.pending;
+    const isCold = Date.now() - lastAudioActiveAt > COLD_IDLE_MS;
+
+    const utterance = new SpeechSynthesisUtterance(cleanText);
     utterance.lang = accent;
     utterance.rate = Math.min(1.4, Math.max(0.6, rate));
 
@@ -193,7 +287,69 @@ export function speakEnglish(text: string, options: SpeechOptions = {}): boolean
       utterance.pitch = 1.0;
     }
 
-    window.speechSynthesis.speak(utterance);
+    utterance.onstart = () => {
+      lastAudioActiveAt = Date.now();
+      if (seq === speakSeq) {
+        onStart?.();
+      }
+    };
+    utterance.onend = () => {
+      lastAudioActiveAt = Date.now();
+      if (activeUtterance === utterance) {
+        activeUtterance = null;
+      }
+      notifyEnd();
+    };
+    utterance.onerror = (event) => {
+      lastAudioActiveAt = Date.now();
+      if (activeUtterance === utterance) {
+        activeUtterance = null;
+      }
+      if (event.error !== 'canceled' && event.error !== 'interrupted') {
+        notifyEnd();
+      }
+    };
+
+    const runSpeak = () => {
+      if (seq !== speakSeq) return;
+      try {
+        if (synth.paused) {
+          synth.resume();
+        }
+        // Keep a strong reference so mobile browsers don't GC the utterance mid-speech
+        activeUtterance = utterance;
+        lastAudioActiveAt = Date.now();
+        synth.speak(utterance);
+      } catch {
+        activeUtterance = null;
+      }
+    };
+
+    if (wasBusy) {
+      // Only cancel when actually speaking/queued, and let mobile TTS flush before speaking
+      synth.cancel();
+      pendingSpeakTimer = setTimeout(() => {
+        pendingSpeakTimer = null;
+        runSpeak();
+      }, CANCEL_SETTLE_DELAY_MS);
+    } else if (isCold) {
+      // Keep iOS Safari gesture activation unlocked using a silent space utterance
+      if (!hasUnlockedSynth) {
+        hasUnlockedSynth = true;
+        const primer = new SpeechSynthesisUtterance(' ');
+        primer.volume = 0;
+        primer.lang = utterance.lang;
+        synth.speak(primer);
+      }
+      pendingSpeakTimer = setTimeout(() => {
+        pendingSpeakTimer = null;
+        runSpeak();
+      }, COLD_START_DELAY_MS);
+    } else {
+      hasUnlockedSynth = true;
+      runSpeak();
+    }
+
     return true;
   } catch {
     return false;

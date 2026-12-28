@@ -2,11 +2,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
   BookOpen,
-  Layers,
+  CheckCheck,
   ListChecks,
   Moon,
   Settings,
-  Shapes,
   Shuffle,
   Sun,
 } from 'lucide-react';
@@ -113,13 +112,21 @@ export default function App() {
   const allLevelsChecked = selectedLevels.length === CEFR_LEVELS.length;
   const allTypesChecked = selectedTypes.length === ENTRY_TYPES.length;
 
-  const remainingCount = useMemo(() => {
-    if (selectedLevels.length === 0 || selectedTypes.length === 0) return 0;
+  const { remainingCount, selectedTotalCount } = useMemo(() => {
+    if (selectedLevels.length === 0 || selectedTypes.length === 0) {
+      return { remainingCount: 0, selectedTotalCount: 0 };
+    }
     const levelSet = new Set<CEFRLevel>(selectedLevels);
     const typeSet = new Set<EntryType>(selectedTypes);
-    return allEntries.filter(
-      (e) => levelSet.has(e.level) && typeSet.has(e.type) && !progress[e.id]?.bucket
-    ).length;
+    let total = 0;
+    let remaining = 0;
+    for (const e of allEntries) {
+      if (levelSet.has(e.level) && typeSet.has(e.type)) {
+        total += 1;
+        if (!progress[e.id]?.bucket) remaining += 1;
+      }
+    }
+    return { remainingCount: remaining, selectedTotalCount: total };
   }, [allEntries, progress, selectedLevels, selectedTypes]);
 
   const handleUpdateSettings = useCallback((patch: Partial<AppSettings>) => {
@@ -317,26 +324,29 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F8FA] text-[#14181F] dark:bg-[#0D1117] dark:text-[#EDF1F7]">
-      {/* Compact 3-Zone Header */}
-      <header className="sticky top-0 z-30 h-[46px] md:h-[56px] bg-[#F7F8FA]/95 dark:bg-[#0D1117]/95 backdrop-blur-md border-b border-[#E4E7EC] dark:border-[#1E2733] pt-safe">
-        <div className="max-w-5xl mx-auto h-full px-2.5 sm:px-5 flex items-center justify-between gap-3">
-          {/* Zone 1: Brand + Live Remaining Count */}
-          <div className="flex items-baseline gap-2 min-w-0 shrink-0">
-            <button
-              type="button"
-              onClick={() => navigate('home')}
-              className="font-editorial text-lg sm:text-xl font-bold tracking-tight text-[#14181F] dark:text-[#EDF1F7] whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Sözce
-            </button>
-            <span
-              className="font-mono text-[11px] sm:text-xs tabular-nums text-[#526071] dark:text-[#94A3B8] whitespace-nowrap"
-              title="Seçili seviye ve türlerde kalan kart sayısı"
-            >
-              Kalan: <strong className="font-semibold text-[#14181F] dark:text-[#EDF1F7]">{remainingCount}</strong>
-            </span>
-          </div>
+    <div
+      className={`flex flex-col bg-[#F7F8FA] text-[#14181F] dark:bg-[#0D1117] dark:text-[#EDF1F7] ${
+        view === 'home'
+          ? 'h-screen supports-[height:100dvh]:h-dvh overflow-hidden'
+          : 'min-h-screen'
+      }`}
+    >
+      {/* Ultra-Compact Header */}
+      <header className="sticky top-0 z-30 bg-[#F7F8FA]/95 dark:bg-[#0D1117]/95 backdrop-blur-md border-b border-[#E4E7EC] dark:border-[#1E2733] pt-safe">
+        <div className="max-w-5xl mx-auto px-2.5 sm:px-5 pt-[7px] pb-[4px] md:pt-[10px] md:pb-[7px] flex items-center justify-between gap-3">
+          {/* Zone 1: Remaining / Selected Total Ratio */}
+          <button
+            type="button"
+            onClick={() => navigate('home')}
+            className="inline-flex items-center h-[20px] font-mono text-xs sm:text-[13px] tabular-nums leading-none whitespace-nowrap shrink-0 cursor-pointer"
+            title="Seçili seviye ve türlerde kalan / toplam kart sayısı"
+          >
+            <strong className="font-semibold text-[#14181F] dark:text-[#EDF1F7]">
+              {remainingCount}
+            </strong>
+            <span className="text-[#64748B] dark:text-[#64748B] mx-0.5">/</span>
+            <span className="text-[#526071] dark:text-[#94A3B8]">{selectedTotalCount}</span>
+          </button>
 
           {/* Zone 2: Desktop Nav */}
           <nav
@@ -350,7 +360,7 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => navigate(item.id)}
-                  className={`relative py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`relative leading-[20px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
                       ? 'text-[#357ABD] dark:text-[#85B4FB]'
                       : 'text-[#526071] dark:text-[#94A3B8] hover:text-[#14181F] dark:hover:text-[#EDF1F7]'
@@ -358,47 +368,103 @@ export default function App() {
                 >
                   {item.label}
                   {active && (
-                    <span className="absolute left-0 right-0 -bottom-[16px] h-[2px] bg-[#4F8FF7] dark:bg-[#74A8FA]" />
+                    <span className="absolute left-0 right-0 -bottom-[7px] h-[2px] bg-[#4F8FF7] dark:bg-[#74A8FA]" />
                   )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Zone 3: Quick Select/Clear Icons (Levels & Types) + Theme Toggle */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* Zone 3: Master Stacked Checkboxes (All Levels & All Types) + Aligned Theme Toggle */}
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
+              role="checkbox"
+              aria-checked={allLevelsChecked}
               onClick={() => {
                 handleChangeRandomLevels(allLevelsChecked ? [] : [...CEFR_LEVELS]);
                 if (view !== 'home') navigate('home');
               }}
               aria-label={allLevelsChecked ? 'Tüm seviyeleri kaldır' : 'Tüm seviyeleri seç'}
-              title={allLevelsChecked ? 'Seviyeler: Tümünü kaldır' : 'Seviyeler: Tümünü seç'}
-              className={`inline-flex items-center justify-center w-[34px] h-[34px] rounded-lg border transition-colors shrink-0 cursor-pointer ${
+              title={
                 allLevelsChecked
-                  ? 'border-[#4F8FF7]/70 dark:border-[#74A8FA]/70 bg-[#EEF4FE] dark:bg-[#15253E] text-[#3674DE] dark:text-[#85B4FB]'
-                  : 'border-[#DCE2E9] dark:border-[#242F3D] bg-white dark:bg-[#161D26] text-[#64748B] dark:text-[#94A3B8] hover:border-[#4F8FF7]'
-              }`}
+                  ? 'Seviyeler: Tümü seçili (kaldırmak için tıkla)'
+                  : 'Seviyeler: Tümünü seç'
+              }
+              className="relative inline-flex items-center h-[20px] shrink-0 cursor-pointer group rounded-[5px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F8FF7]/60 after:content-[''] after:absolute after:-inset-y-2 after:-inset-x-1.5"
             >
-              <Layers className="w-4 h-4" aria-hidden="true" />
+              <span
+                className={`relative z-10 inline-flex items-center justify-center w-[20px] h-[20px] rounded-[5px] border-[1.5px] transition-colors ${
+                  allLevelsChecked
+                    ? 'bg-[#4F8FF7] border-[#4F8FF7] text-white'
+                    : 'bg-white dark:bg-[#121820] border-[#4F8FF7] dark:border-[#74A8FA] group-hover:bg-[#EEF4FE] dark:group-hover:bg-[#15253E]'
+                }`}
+              >
+                {allLevelsChecked && (
+                  <CheckCheck className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                )}
+              </span>
+              <span
+                aria-hidden="true"
+                className={`-ml-[2px] w-[4px] h-[14px] rounded-r-[3px] border-y border-r transition-colors ${
+                  allLevelsChecked
+                    ? 'bg-[#4F8FF7]/40 border-[#4F8FF7]/65 dark:bg-[#74A8FA]/35 dark:border-[#74A8FA]/60'
+                    : 'bg-[#EEF4FE] border-[#4F8FF7]/55 dark:bg-[#15253E] dark:border-[#74A8FA]/55'
+                }`}
+              />
+              <span
+                aria-hidden="true"
+                className={`-ml-[1px] w-[3px] h-[9px] rounded-r-[2px] border-y border-r transition-colors ${
+                  allLevelsChecked
+                    ? 'bg-[#4F8FF7]/25 border-[#4F8FF7]/45 dark:bg-[#74A8FA]/20 dark:border-[#74A8FA]/40'
+                    : 'bg-[#EEF4FE]/60 border-[#4F8FF7]/35 dark:bg-[#15253E]/70 dark:border-[#74A8FA]/35'
+                }`}
+              />
             </button>
 
             <button
               type="button"
+              role="checkbox"
+              aria-checked={allTypesChecked}
               onClick={() => {
                 handleChangeRandomTypes(allTypesChecked ? [] : [...ENTRY_TYPES]);
                 if (view !== 'home') navigate('home');
               }}
               aria-label={allTypesChecked ? 'Tüm türleri kaldır' : 'Tüm türleri seç'}
-              title={allTypesChecked ? 'Türler: Tümünü kaldır' : 'Türler: Tümünü seç'}
-              className={`inline-flex items-center justify-center w-[34px] h-[34px] rounded-lg border transition-colors shrink-0 cursor-pointer ${
+              title={
                 allTypesChecked
-                  ? 'border-[#6366F1]/70 dark:border-[#818CF8]/70 bg-[#F0F1FE] dark:bg-[#1C213B] text-[#5458C8] dark:text-[#A5B4FC]'
-                  : 'border-[#DCE2E9] dark:border-[#242F3D] bg-white dark:bg-[#161D26] text-[#64748B] dark:text-[#94A3B8] hover:border-[#6366F1]'
-              }`}
+                  ? 'Türler: Tümü seçili (kaldırmak için tıkla)'
+                  : 'Türler: Tümünü seç'
+              }
+              className="relative inline-flex items-center h-[20px] shrink-0 cursor-pointer group rounded-[5px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6366F1]/60 after:content-[''] after:absolute after:-inset-y-2 after:-inset-x-1.5"
             >
-              <Shapes className="w-4 h-4" aria-hidden="true" />
+              <span
+                className={`relative z-10 inline-flex items-center justify-center w-[20px] h-[20px] rounded-[5px] border-[1.5px] transition-colors ${
+                  allTypesChecked
+                    ? 'bg-[#6366F1] border-[#6366F1] text-white'
+                    : 'bg-white dark:bg-[#121820] border-[#6366F1] dark:border-[#818CF8] group-hover:bg-[#F0F1FE] dark:group-hover:bg-[#1C213B]'
+                }`}
+              >
+                {allTypesChecked && (
+                  <CheckCheck className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                )}
+              </span>
+              <span
+                aria-hidden="true"
+                className={`-ml-[2px] w-[4px] h-[14px] rounded-r-[3px] border-y border-r transition-colors ${
+                  allTypesChecked
+                    ? 'bg-[#6366F1]/40 border-[#6366F1]/65 dark:bg-[#818CF8]/35 dark:border-[#818CF8]/60'
+                    : 'bg-[#F0F1FE] border-[#6366F1]/55 dark:bg-[#1C213B] dark:border-[#818CF8]/55'
+                }`}
+              />
+              <span
+                aria-hidden="true"
+                className={`-ml-[1px] w-[3px] h-[9px] rounded-r-[2px] border-y border-r transition-colors ${
+                  allTypesChecked
+                    ? 'bg-[#6366F1]/25 border-[#6366F1]/45 dark:bg-[#818CF8]/20 dark:border-[#818CF8]/40'
+                    : 'bg-[#F0F1FE]/60 border-[#6366F1]/35 dark:bg-[#1C213B]/70 dark:border-[#818CF8]/35'
+                }`}
+              />
             </button>
 
             <button
@@ -406,12 +472,12 @@ export default function App() {
               onClick={() => handleUpdateSettings({ theme: isDarkMode ? 'light' : 'dark' })}
               aria-label={isDarkMode ? 'Açık temaya geç' : 'Koyu temaya geç'}
               title={isDarkMode ? 'Açık temaya geç' : 'Koyu temaya geç'}
-              className="inline-flex items-center justify-center w-[34px] h-[34px] rounded-lg border border-[#DCE2E9] dark:border-[#242F3D] bg-white dark:bg-[#161D26] text-[#526071] dark:text-[#C5D0DC] hover:text-[#14181F] dark:hover:text-[#EDF1F7] hover:border-[#4F8FF7] dark:hover:border-[#74A8FA] transition-colors shrink-0 cursor-pointer"
+              className="relative inline-flex items-center justify-center w-[34px] h-[20px] rounded-md border border-[#DCE2E9] dark:border-[#242F3D] bg-white dark:bg-[#161D26] text-[#526071] dark:text-[#C5D0DC] hover:text-[#14181F] dark:hover:text-[#EDF1F7] hover:border-[#4F8FF7] dark:hover:border-[#74A8FA] transition-colors shrink-0 cursor-pointer after:content-[''] after:absolute after:-inset-y-2 after:-inset-x-0.5"
             >
               {isDarkMode ? (
-                <Sun className="w-4 h-4" aria-hidden="true" />
+                <Sun className="w-3.5 h-3.5" aria-hidden="true" />
               ) : (
-                <Moon className="w-4 h-4" aria-hidden="true" />
+                <Moon className="w-3.5 h-3.5" aria-hidden="true" />
               )}
             </button>
           </div>
@@ -419,7 +485,13 @@ export default function App() {
       </header>
 
       {/* Main Content — Minimal Outer Spacing on Mobile */}
-      <main className="flex-1 w-full max-w-5xl mx-auto px-1.5 sm:px-5 pt-1.5 sm:pt-4 pb-20 md:pb-12">
+      <main
+        className={`flex-1 w-full max-w-5xl mx-auto px-1.5 sm:px-5 ${
+          view === 'home'
+            ? 'min-h-0 flex flex-col overflow-hidden pt-1.5 sm:pt-3 pb-[calc(54px+env(safe-area-inset-bottom,0px)+6px)] md:pb-4'
+            : 'pt-1.5 sm:pt-4 pb-20 md:pb-12'
+        }`}
+      >
         {!hydrated ? (
           <div className="py-20 text-center text-sm text-[#64748B] dark:text-[#8E9CAD]">
             Yerel kütüphane hazırlanıyor...
@@ -429,6 +501,7 @@ export default function App() {
             entries={allEntries}
             progress={progress}
             settings={settings}
+            onUpdateSettings={handleUpdateSettings}
             onChangeRandomLevels={handleChangeRandomLevels}
             onChangeRandomTypes={handleChangeRandomTypes}
             onSetBucket={handleSetBucket}
@@ -491,7 +564,11 @@ export default function App() {
       </main>
 
       {/* Quiet Desktop Footer */}
-      <footer className="hidden md:block border-t border-[#E4E7EC] dark:border-[#1E2733] py-5">
+      <footer
+        className={`hidden md:block shrink-0 border-t border-[#E4E7EC] dark:border-[#1E2733] ${
+          view === 'home' ? 'py-3' : 'py-5'
+        }`}
+      >
         <div className="max-w-5xl mx-auto px-5 flex items-center justify-between text-xs text-[#64748B] dark:text-[#8E9CAD]">
           <span>Sözce — Çevrimdışı öncelikli İngilizce–Türkçe çalışma defteri</span>
           <span>Veriler yalnızca bu cihazda saklanır</span>

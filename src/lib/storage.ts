@@ -22,6 +22,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   quizUpdatesSrs: true,
   randomLevels: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'],
   randomTypes: ['kelime', 'collocation', 'phrasal', 'deyim', 'kalip'],
+  slideshowFlipDelaySec: 3,
+  slideshowNextDelaySec: 4,
+  slideshowSpeakExample: true,
+  cardViewMode: 'flip',
+  meaningOnlyMode: false,
 };
 
 export interface PersistedState {

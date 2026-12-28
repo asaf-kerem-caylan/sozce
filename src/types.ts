@@ -73,6 +73,11 @@ export interface AppSettings {
   quizUpdatesSrs: boolean;
   randomLevels?: CEFRLevel[];
   randomTypes?: EntryType[];
+  slideshowFlipDelaySec?: number;
+  slideshowNextDelaySec?: number;
+  slideshowSpeakExample?: boolean;
+  cardViewMode?: 'flip' | 'combined';
+  meaningOnlyMode?: boolean;
 }
 
 export interface BackupPayload {
