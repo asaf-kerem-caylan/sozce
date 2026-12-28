@@ -530,58 +530,88 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                 Slideshow (otomatik geçiş)
               </h3>
               <p className="text-xs text-[#64748B] dark:text-[#8E9CAD] mt-0.5">
-                Sesli oynat butonunda okuma bittiğinde geçer; sessiz oynat butonunda aşağıdaki bekleme sürelerini kullanır.
+                Sesli oynatmada okuma bittikten sonra, sessiz oynatmada doğrudan bu süreler kadar bekleyip geçer. 1 sn altında milisaniye (ms) seçebilirsiniz.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-sm">
-                  <label htmlFor="slideshow-flip-delay" className="font-medium text-[#14181F] dark:text-[#EDF1F7]">
-                    Çeviriye geçiş süresi
-                  </label>
-                  <span className="font-mono text-xs tabular-nums text-[#3674DE] dark:text-[#85B4FB]">
-                    {settings.slideshowFlipDelaySec ?? 3} sn
-                  </span>
-                </div>
-                <input
-                  id="slideshow-flip-delay"
-                  type="range"
-                  min={1}
-                  max={10}
-                  step={1}
-                  value={settings.slideshowFlipDelaySec ?? 3}
-                  onChange={(e) => onUpdateSettings({ slideshowFlipDelaySec: Number(e.target.value) })}
-                  className="w-full accent-[#4F8FF7]"
-                />
-              </div>
+            {(() => {
+              const FLIP_DELAY_STEPS = [0, 0.1, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+              const NEXT_DELAY_STEPS = [0, 0.1, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+              const nearestStepIndex = (steps: number[], value: number) => {
+                let bestIdx = 0;
+                let bestDiff = Infinity;
+                for (let i = 0; i < steps.length; i += 1) {
+                  const diff = Math.abs(steps[i] - value);
+                  if (diff < bestDiff) {
+                    bestDiff = diff;
+                    bestIdx = i;
+                  }
+                }
+                return bestIdx;
+              };
+              const formatDelay = (sec: number) => {
+                if (sec <= 0) return '0 ms (hemen)';
+                if (sec < 1) return `${Math.round(sec * 1000)} ms`;
+                return Number.isInteger(sec) ? `${sec} sn` : `${String(sec).replace('.', ',')} sn`;
+              };
+              const flipVal = settings.slideshowFlipDelaySec ?? 3;
+              const nextVal = settings.slideshowNextDelaySec ?? 4;
+              const flipIdx = nearestStepIndex(FLIP_DELAY_STEPS, flipVal);
+              const nextIdx = nearestStepIndex(NEXT_DELAY_STEPS, nextVal);
 
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-sm">
-                  <label htmlFor="slideshow-next-delay" className="font-medium text-[#14181F] dark:text-[#EDF1F7]">
-                    Sonraki karta geçiş süresi
-                  </label>
-                  <span className="font-mono text-xs tabular-nums text-[#3674DE] dark:text-[#85B4FB]">
-                    {settings.slideshowNextDelaySec ?? 4} sn
-                  </span>
-                </div>
-                <input
-                  id="slideshow-next-delay"
-                  type="range"
-                  min={1}
-                  max={15}
-                  step={1}
-                  value={settings.slideshowNextDelaySec ?? 4}
-                  onChange={(e) => onUpdateSettings({ slideshowNextDelaySec: Number(e.target.value) })}
-                  className="w-full accent-[#4F8FF7]"
-                />
-              </div>
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-sm">
+                      <label htmlFor="slideshow-flip-delay" className="font-medium text-[#14181F] dark:text-[#EDF1F7]">
+                        Çeviriye geçiş süresi
+                      </label>
+                      <span className="font-mono text-xs tabular-nums text-[#3674DE] dark:text-[#85B4FB]">
+                        {formatDelay(FLIP_DELAY_STEPS[flipIdx])}
+                      </span>
+                    </div>
+                    <input
+                      id="slideshow-flip-delay"
+                      type="range"
+                      min={0}
+                      max={FLIP_DELAY_STEPS.length - 1}
+                      step={1}
+                      value={flipIdx}
+                      onChange={(e) =>
+                        onUpdateSettings({ slideshowFlipDelaySec: FLIP_DELAY_STEPS[Number(e.target.value)] })
+                      }
+                      className="w-full accent-[#4F8FF7]"
+                    />
+                  </div>
 
-              <label className="md:col-span-2 flex items-center justify-between gap-4 cursor-pointer">
-                <div>
-                  <p className="text-sm font-medium text-[#14181F] dark:text-[#EDF1F7]">
-                    Sesli slideshow’da örnek cümleyi oku
-                  </p>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-sm">
+                      <label htmlFor="slideshow-next-delay" className="font-medium text-[#14181F] dark:text-[#EDF1F7]">
+                        Sonraki karta geçiş süresi
+                      </label>
+                      <span className="font-mono text-xs tabular-nums text-[#3674DE] dark:text-[#85B4FB]">
+                        {formatDelay(NEXT_DELAY_STEPS[nextIdx])}
+                      </span>
+                    </div>
+                    <input
+                      id="slideshow-next-delay"
+                      type="range"
+                      min={0}
+                      max={NEXT_DELAY_STEPS.length - 1}
+                      step={1}
+                      value={nextIdx}
+                      onChange={(e) =>
+                        onUpdateSettings({ slideshowNextDelaySec: NEXT_DELAY_STEPS[Number(e.target.value)] })
+                      }
+                      className="w-full accent-[#4F8FF7]"
+                    />
+                  </div>
+
+                  <label className="md:col-span-2 flex items-center justify-between gap-4 cursor-pointer">
+                    <div>
+                      <p className="text-sm font-medium text-[#14181F] dark:text-[#EDF1F7]">
+                        Sesli slideshow’da örnek cümleyi oku
+                      </p>
                   <p className="text-xs text-[#64748B] dark:text-[#8E9CAD]">
                     Sesli oynat modunda çeviri yüzünde İngilizce örnek cümleyi de okur
                   </p>
@@ -592,8 +622,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                   onChange={(e) => onUpdateSettings({ slideshowSpeakExample: e.target.checked })}
                   className="w-5 h-5 accent-[#4F8FF7]"
                 />
-              </label>
-            </div>
+                  </label>
+                </div>
+              );
+            })()}
           </div>
         </div>
       </section>

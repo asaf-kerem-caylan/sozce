@@ -439,12 +439,20 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
       }
     };
 
-    const flipDelayMs = Math.max(1, settings.slideshowFlipDelaySec ?? 3) * 1000;
-    const nextDelayMs = Math.max(1, settings.slideshowNextDelaySec ?? 4) * 1000;
+    const flipDelayMs = Math.max(0, Math.round((settings.slideshowFlipDelaySec ?? 3) * 1000));
+    const nextDelayMs = Math.max(0, Math.round((settings.slideshowNextDelaySec ?? 4) * 1000));
+    const silentFlipDelayMs = Math.max(250, flipDelayMs);
+    const silentNextDelayMs = Math.max(250, nextDelayMs);
+    const exampleBreathMs = Math.min(400, Math.max(120, nextDelayMs));
     const speakExampleOnBack = settings.slideshowSpeakExample ?? true;
 
     const scheduleAction = (delayMs: number, action: () => void) => {
       clearTimers();
+      if (delayMs <= 0) {
+        setSlideProgress({ mode: 'idle', durationMs: 0, runKey: runId * 10 + 3 });
+        action();
+        return;
+      }
       setSlideProgress({ mode: 'timer', durationMs: delayMs, runKey: runId * 10 + 1 });
       stepTimer = setTimeout(() => {
         if (slideRunRef.current !== runId) return;
@@ -460,12 +468,12 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
         const started = playSpeech('term', activeEntry.term, () => {
           if (slideRunRef.current !== runId) return;
           if (hasExample) {
-            scheduleAction(500, () => {
+            scheduleAction(exampleBreathMs, () => {
               if (slideRunRef.current !== runId) return;
               setSlideProgress({ mode: 'speaking', durationMs: 0, runKey: runId * 10 + 2 });
               const exStarted = playSpeech('example', activeEntry.exampleEn, () => {
                 if (slideRunRef.current !== runId) return;
-                scheduleAction(900, advanceToNextRandom);
+                scheduleAction(nextDelayMs, advanceToNextRandom);
               });
               if (exStarted) {
                 safetyTimer = setTimeout(() => {
@@ -489,14 +497,14 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
           scheduleAction(nextDelayMs, advanceToNextRandom);
         }
       } else {
-        scheduleAction(nextDelayMs, advanceToNextRandom);
+        scheduleAction(silentNextDelayMs, advanceToNextRandom);
       }
     } else if (!flipped) {
       if (useVoice) {
         setSlideProgress({ mode: 'speaking', durationMs: 0, runKey: runId * 10 });
         const started = playSpeech('term', activeEntry.term, () => {
           if (slideRunRef.current !== runId) return;
-          scheduleAction(700, () => setFlipped(true));
+          scheduleAction(flipDelayMs, () => setFlipped(true));
         });
         if (started) {
           safetyTimer = setTimeout(() => {
@@ -507,13 +515,13 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
           scheduleAction(flipDelayMs, () => setFlipped(true));
         }
       } else {
-        scheduleAction(flipDelayMs, () => setFlipped(true));
+        scheduleAction(silentFlipDelayMs, () => setFlipped(true));
       }
     } else if (!isMeaningOnly && useVoice && speakExampleOnBack && activeEntry.exampleEn.trim()) {
       setSlideProgress({ mode: 'speaking', durationMs: 0, runKey: runId * 10 });
       const started = playSpeech('example', activeEntry.exampleEn, () => {
         if (slideRunRef.current !== runId) return;
-        scheduleAction(900, advanceToNextRandom);
+        scheduleAction(nextDelayMs, advanceToNextRandom);
       });
       if (started) {
         safetyTimer = setTimeout(() => {
@@ -524,7 +532,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
         scheduleAction(nextDelayMs, advanceToNextRandom);
       }
     } else {
-      scheduleAction(nextDelayMs, advanceToNextRandom);
+      scheduleAction(useVoice ? nextDelayMs : silentNextDelayMs, advanceToNextRandom);
     }
 
     return () => {
