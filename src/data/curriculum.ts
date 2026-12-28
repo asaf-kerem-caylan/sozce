@@ -26,6 +26,21 @@ import { C2_PACK } from './packs/c2Pack';
 import { C2_PACK_2 } from './packs/c2Pack2';
 import { C2_PACK_3 } from './packs/c2Pack3';
 import { C2_PACK_4 } from './packs/c2Pack4';
+import { ESSENTIALS_PACK } from './packs/essentialsPack';
+import { A1_PACK_5 } from './packs/a1Pack5';
+import { A2_PACK_5 } from './packs/a2Pack5';
+import { B1_PACK_5 } from './packs/b1Pack5';
+import { B2_PACK_5 } from './packs/b2Pack5';
+import { EVERYDAY_PACK_6 } from './packs/everydayPack6';
+import { STAGE2_HOME_PACK } from './packs/stage2HomePack';
+import { STAGE2_LIFE_PACK } from './packs/stage2LifePack';
+import { STAGE2_NATURE_PACK } from './packs/stage2NaturePack';
+import { STAGE2_CITY_PACK } from './packs/stage2CityPack';
+import { STAGE2_WORK_SOCIAL_PACK } from './packs/stage2WorkSocialPack';
+import { STAGE2_EVERYDAY_PACK } from './packs/stage2EverydayPack';
+import { STAGE2_DAILY_PLUS_PACK } from './packs/stage2DailyPlusPack';
+import { STAGE2_EXPRESSIONS_PACK } from './packs/stage2ExpressionsPack';
+import { STAGE2_TOP_UP_PACK } from './packs/stage2TopUpPack';
 
 export const BUILT_IN_ENTRIES: VocabEntry[] = [
   ...A1_A2_ENTRIES,
@@ -55,6 +70,21 @@ export const BUILT_IN_ENTRIES: VocabEntry[] = [
   ...C2_PACK_2,
   ...C2_PACK_3,
   ...C2_PACK_4,
+  ...ESSENTIALS_PACK,
+  ...A1_PACK_5,
+  ...A2_PACK_5,
+  ...B1_PACK_5,
+  ...B2_PACK_5,
+  ...EVERYDAY_PACK_6,
+  ...STAGE2_HOME_PACK,
+  ...STAGE2_LIFE_PACK,
+  ...STAGE2_NATURE_PACK,
+  ...STAGE2_CITY_PACK,
+  ...STAGE2_WORK_SOCIAL_PACK,
+  ...STAGE2_EVERYDAY_PACK,
+  ...STAGE2_DAILY_PLUS_PACK,
+  ...STAGE2_EXPRESSIONS_PACK,
+  ...STAGE2_TOP_UP_PACK,
 ];
 
 export const CEFR_LEVELS: CEFRLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];

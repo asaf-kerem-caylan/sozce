@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
   ChevronDown,
@@ -18,6 +18,7 @@ import {
 } from '../data/curriculum';
 import { speakEnglish } from '../lib/speech';
 import { AppSettings, CardProgress, CEFRLevel, EntryType, VocabEntry } from '../types';
+import { PageSizeSelect, PaginationBar, usePageSize } from './PaginationBar';
 
 interface SavedViewedViewProps {
   entries: VocabEntry[];
@@ -47,6 +48,9 @@ export const SavedViewedView: React.FC<SavedViewedViewProps> = ({
   const [typeFilter, setTypeFilter] = useState<EntryType | 'all'>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmClearViewed, setConfirmClearViewed] = useState(false);
+  const [pageSize, setPageSize] = usePageSize();
+  const [page, setPage] = useState(1);
+  const listTopRef = useRef<HTMLDivElement | null>(null);
 
   const savedEntries = useMemo(
     () => entries.filter((e) => !!progress[e.id]?.favorite),
@@ -75,6 +79,17 @@ export const SavedViewedView: React.FC<SavedViewedViewProps> = ({
       return true;
     });
   }, [baseList, levelFilter, query, typeFilter]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [activeTab, query, levelFilter, typeFilter, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pagedEntries = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, safePage, pageSize]);
 
   const formatDate = (ts?: number | null) => {
     if (!ts) return '';
@@ -255,6 +270,8 @@ export const SavedViewedView: React.FC<SavedViewedViewProps> = ({
                 </option>
               ))}
             </select>
+
+            <PageSizeSelect value={pageSize} onChange={setPageSize} className="min-h-[38px]" />
           </div>
         </div>
       )}
@@ -302,8 +319,9 @@ export const SavedViewedView: React.FC<SavedViewedViewProps> = ({
           </button>
         </div>
       ) : (
-        <div className="rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] divide-y divide-[#EBEEF2] dark:divide-[#222C38] overflow-hidden">
-          {filtered.map((entry) => {
+        <div ref={listTopRef} className="space-y-3 scroll-mt-[62px]">
+          <div className="rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] divide-y divide-[#EBEEF2] dark:divide-[#222C38] overflow-hidden">
+          {pagedEntries.map((entry) => {
             const p = progress[entry.id];
             const isExpanded = expandedId === entry.id;
             const dateStr = formatDate(p?.viewedAt);
@@ -450,6 +468,15 @@ export const SavedViewedView: React.FC<SavedViewedViewProps> = ({
               </div>
             );
           })}
+          </div>
+          <PaginationBar
+            page={safePage}
+            totalItems={filtered.length}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            scrollTargetRef={listTopRef}
+          />
         </div>
       )}
     </div>

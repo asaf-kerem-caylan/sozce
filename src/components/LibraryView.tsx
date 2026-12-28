@@ -28,6 +28,7 @@ import {
   EntryType,
   VocabEntry,
 } from '../types';
+import { PageSizeSelect, PaginationBar, usePageSize } from './PaginationBar';
 
 interface LibraryViewProps {
   entries: VocabEntry[];
@@ -87,8 +88,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [expandedTypes, setExpandedTypes] = useState<Set<string>>(() => new Set());
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [pageSize, setPageSize] = usePageSize();
+  const [searchPage, setSearchPage] = useState(1);
+  const [typePages, setTypePages] = useState<Record<string, number>>({});
 
   const letterRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const searchListTopRef = useRef<HTMLDivElement | null>(null);
+  const subfolderRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   // Sync external navigation filter changes
   useEffect(() => {
@@ -159,9 +165,29 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   const isSearching = query.trim().length > 0;
 
-  const isLetterOpen = (letter: string) => isSearching || expandedLetters.has(letter);
+  const sortedFiltered = useMemo(() => {
+    if (!isSearching) return [];
+    return [...filtered].sort((a, b) =>
+      a.term.localeCompare(b.term, 'en', { sensitivity: 'base' })
+    );
+  }, [filtered, isSearching]);
+
+  useEffect(() => {
+    setSearchPage(1);
+    setTypePages({});
+  }, [query, levelFilter, typeFilter, topicFilter, onlyFavorites, onlyCustom, pageSize]);
+
+  const searchTotalPages = Math.max(1, Math.ceil(sortedFiltered.length / pageSize));
+  const safeSearchPage = Math.min(searchPage, searchTotalPages);
+  const pagedSearchEntries = useMemo(() => {
+    if (!isSearching) return [];
+    const start = (safeSearchPage - 1) * pageSize;
+    return sortedFiltered.slice(start, start + pageSize);
+  }, [isSearching, sortedFiltered, safeSearchPage, pageSize]);
+
+  const isLetterOpen = (letter: string) => expandedLetters.has(letter);
   const isTypeOpen = (letter: string, type: EntryType) =>
-    isSearching || expandedTypes.has(`${letter}:${type}`);
+    expandedTypes.has(`${letter}:${type}`);
 
   const toggleLetter = (letter: string, typeCount: number, onlyType?: EntryType) => {
     if (isSearching) return;
@@ -226,6 +252,242 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     setExpandedLetters(new Set());
     setExpandedTypes(new Set());
     setExpandedId(null);
+  };
+
+  const renderEntryRow = (entry: VocabEntry, indented: boolean) => {
+    const p = progress[entry.id];
+    const isExpanded = expandedId === entry.id;
+    const statusText = STATUS_LABELS[p?.status || 'new'];
+
+    return (
+      <div key={entry.id} className="transition-colors">
+        <div
+          className={`flex items-center justify-between gap-1.5 sm:gap-2 py-2.5 hover:bg-[#FAFBFD] dark:hover:bg-[#1B2430] ${
+            indented ? 'pl-2 sm:pl-3 pr-1.5 sm:pr-4' : 'px-3 sm:px-5'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setExpandedId(isExpanded ? null : entry.id)}
+            className="flex-1 min-w-0 text-left space-y-0.5 cursor-pointer"
+          >
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="font-editorial text-base sm:text-lg font-semibold text-[#14181F] dark:text-[#EDF1F7]">
+                {entry.term}
+              </span>
+              <span className="text-xs sm:text-sm text-[#3674DE] dark:text-[#85B4FB]">
+                {entry.trMeaning}
+              </span>
+            </div>
+            <p className="text-[11px] sm:text-xs text-[#64748B] dark:text-[#8E9CAD]">
+              <span className="font-mono">{entry.level}</span>{' '}
+              {!indented && (
+                <>
+                  <span aria-hidden="true">·</span> {ENTRY_TYPE_LABELS[entry.type]}{' '}
+                </>
+              )}
+              <span aria-hidden="true">·</span> {entry.topic}{' '}
+              <span aria-hidden="true">·</span> {statusText}
+              {entry.isCustom ? (
+                <>
+                  {' '}
+                  <span aria-hidden="true">·</span> Kişisel
+                </>
+              ) : null}
+            </p>
+          </button>
+
+          <div className="flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                speakEnglish(entry.term, {
+                  accent: settings.accent,
+                  rate: settings.speechRate,
+                  gender: settings.voiceGender,
+                  voiceURI: settings.voiceURI,
+                })
+              }
+              className="min-h-[34px] min-w-[30px] sm:min-w-[34px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#EEF2F6] dark:hover:bg-[#253040] cursor-pointer"
+              aria-label={`${entry.term} telaffuzu`}
+            >
+              <Volume2 className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onToggleViewed(entry.id)}
+              className={`min-h-[34px] min-w-[30px] sm:min-w-[34px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                p?.viewed
+                  ? 'text-[#3674DE] dark:text-[#85B4FB]'
+                  : 'text-[#526071] dark:text-[#94A3B8] hover:bg-[#EEF2F6] dark:hover:bg-[#253040]'
+              }`}
+              aria-label={
+                p?.viewed ? 'Görüldü işaretini kaldır' : 'Görüldü olarak işaretle'
+              }
+              title={
+                p?.viewed ? 'Görüldü işaretini kaldır' : 'Görüldü olarak işaretle'
+              }
+            >
+              <Eye className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onToggleFavorite(entry.id)}
+              className={`min-h-[34px] min-w-[30px] sm:min-w-[34px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                p?.favorite
+                  ? 'text-[#B45309] dark:text-[#FBBF24]'
+                  : 'text-[#526071] dark:text-[#94A3B8] hover:bg-[#EEF2F6] dark:hover:bg-[#253040]'
+              }`}
+              aria-label={p?.favorite ? 'Kaydedilenlerden çıkar' : 'Kaydet'}
+              title={p?.favorite ? 'Kaydedilenlerden çıkar' : 'Kaydet'}
+            >
+              <Bookmark
+                className="w-4 h-4"
+                fill={p?.favorite ? 'currentColor' : 'none'}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => setExpandedId(isExpanded ? null : entry.id)}
+              className="min-h-[34px] min-w-[26px] sm:min-w-[30px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#EEF2F6] dark:hover:bg-[#253040] cursor-pointer"
+              aria-label={isExpanded ? 'Detayı gizle' : 'Detayı aç'}
+            >
+              {isExpanded ? (
+                <ChevronUp className="w-4 h-4" />
+              ) : (
+                <ChevronDown className="w-4 h-4" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {isExpanded && (
+          <div className="pl-3 pr-3 sm:pr-4 pb-4 pt-2 bg-[#FAFBFD] dark:bg-[#131A22] space-y-3 border-t border-[#F0F2F5] dark:border-[#1E2733]">
+            {entry.ipa && (
+              <p className="font-mono text-xs text-[#64748B] dark:text-[#8E9CAD]">
+                {entry.ipa} <span aria-hidden="true">·</span> {entry.partOfSpeech}
+              </p>
+            )}
+
+            <p className="text-sm text-[#394654] dark:text-[#C5D0DC]">
+              {entry.enDefinition}
+            </p>
+
+            {entry.altMeanings && entry.altMeanings.length > 0 && (
+              <p className="text-xs text-[#526071] dark:text-[#94A3B8]">
+                <span className="font-medium text-[#394654] dark:text-[#C5D0DC]">
+                  Diğer anlamlar:
+                </span>{' '}
+                {entry.altMeanings.join(', ')}
+              </p>
+            )}
+
+            <div className="pt-1 space-y-1">
+              <div className="flex items-start gap-2">
+                <p className="text-sm text-[#14181F] dark:text-[#EDF1F7]">
+                  “{entry.exampleEn}”
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    speakEnglish(entry.exampleEn, {
+                      accent: settings.accent,
+                      rate: settings.speechRate,
+                      gender: settings.voiceGender,
+                      voiceURI: settings.voiceURI,
+                    })
+                  }
+                  className="min-h-[28px] min-w-[28px] flex items-center justify-center rounded text-[#64748B] hover:bg-[#E8EDF2] dark:hover:bg-[#222C38] shrink-0 cursor-pointer"
+                  aria-label="Örnek cümleyi dinle"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <p className="text-xs text-[#526071] dark:text-[#94A3B8]">
+                {entry.exampleTr}
+              </p>
+            </div>
+
+            {entry.usageNote && (
+              <p className="text-xs text-[#7C4A03] dark:text-[#FCD34D] bg-[#FFFBEB] dark:bg-[#2A1E0A] px-3 py-2 rounded-lg">
+                <strong>Not:</strong> {entry.usageNote}
+              </p>
+            )}
+
+            {entry.related && entry.related.length > 0 && (
+              <p className="text-xs text-[#526071] dark:text-[#94A3B8]">
+                <span className="font-medium text-[#394654] dark:text-[#C5D0DC]">
+                  İlişkili:
+                </span>{' '}
+                {entry.related.join(' · ')}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {onSetBucket &&
+                (
+                  [
+                    { id: 'to_study' as const, label: 'Çalışılacak' },
+                    { id: 'to_review' as const, label: 'Tekrar Edilecek' },
+                    { id: 'known' as const, label: 'Biliyorum' },
+                  ] as const
+                ).map((opt) => {
+                  const active = p?.bucket === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onSetBucket(entry.id, active ? null : opt.id)}
+                      className={`min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                        active
+                          ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#3674DE] dark:text-[#9AC2FC]'
+                          : 'border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+
+              {entry.isCustom && (
+                <>
+                  {confirmDeleteId === entry.id ? (
+                    <div className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onDeleteEntry(entry.id);
+                          setConfirmDeleteId(null);
+                        }}
+                        className="min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#B91C1C] text-white hover:bg-[#991B1B] cursor-pointer"
+                      >
+                        Silmeyi Onayla
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="min-h-[36px] px-2.5 text-xs text-[#526071] dark:text-[#94A3B8] cursor-pointer"
+                      >
+                        İptal
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(entry.id)}
+                      className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E5B8B8] dark:border-[#5C2B2B] text-[#991B1B] dark:text-[#FCA5A5] hover:bg-[#FEF2F2] dark:hover:bg-[#2A1414] cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Sil
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -351,11 +613,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           >
             Eklediklerim
           </button>
+
+          <PageSizeSelect value={pageSize} onChange={setPageSize} className="min-h-[38px]" />
         </div>
       </div>
 
-      {/* Directory Tree Quick A-Z Jump Rail & Folder Actions */}
-      {tree.length > 0 && (
+      {/* Directory Tree Quick A-Z Jump Rail & Folder Actions (browse mode) */}
+      {!isSearching && tree.length > 0 && (
         <div className="flex items-center justify-between gap-2">
           <div
             aria-label="Harf dizini"
@@ -380,28 +644,26 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             })}
           </div>
 
-          {!isSearching && (
-            <div className="flex items-center gap-2 shrink-0">
-              {hasOpenFolders && (
-                <button
-                  type="button"
-                  onClick={handleCollapseAll}
-                  className="text-[11px] sm:text-xs font-medium text-[#526071] dark:text-[#94A3B8] hover:text-[#14181F] dark:hover:text-[#EDF1F7] whitespace-nowrap cursor-pointer"
-                >
-                  Tümünü kapat
-                </button>
-              )}
-              {!allLettersOpen && (
-                <button
-                  type="button"
-                  onClick={handleExpandAllLetters}
-                  className="text-[11px] sm:text-xs font-medium text-[#3674DE] dark:text-[#85B4FB] hover:underline whitespace-nowrap cursor-pointer"
-                >
-                  Harfleri aç
-                </button>
-              )}
-            </div>
-          )}
+          <div className="flex items-center gap-2 shrink-0">
+            {hasOpenFolders && (
+              <button
+                type="button"
+                onClick={handleCollapseAll}
+                className="text-[11px] sm:text-xs font-medium text-[#526071] dark:text-[#94A3B8] hover:text-[#14181F] dark:hover:text-[#EDF1F7] whitespace-nowrap cursor-pointer"
+              >
+                Tümünü kapat
+              </button>
+            )}
+            {!allLettersOpen && (
+              <button
+                type="button"
+                onClick={handleExpandAllLetters}
+                className="text-[11px] sm:text-xs font-medium text-[#3674DE] dark:text-[#85B4FB] hover:underline whitespace-nowrap cursor-pointer"
+              >
+                Harfleri aç
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -414,6 +676,20 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <p className="text-sm text-[#526071] dark:text-[#94A3B8]">
             Arama terimini veya filtreleri değiştirerek tekrar deneyebilirsin.
           </p>
+        </div>
+      ) : isSearching ? (
+        <div ref={searchListTopRef} className="space-y-3 scroll-mt-[62px]">
+          <div className="rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] divide-y divide-[#EBEEF2] dark:divide-[#222C38] overflow-hidden">
+            {pagedSearchEntries.map((entry) => renderEntryRow(entry, false))}
+          </div>
+          <PaginationBar
+            page={safeSearchPage}
+            totalItems={sortedFiltered.length}
+            pageSize={pageSize}
+            onPageChange={setSearchPage}
+            onPageSizeChange={setPageSize}
+            scrollTargetRef={searchListTopRef}
+          />
         </div>
       ) : (
         <div className="rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] divide-y divide-[#EBEEF2] dark:divide-[#222C38] overflow-hidden">
@@ -503,248 +779,48 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                           </button>
 
                           {/* Level 3: Entries inside Type Subfolder */}
-                          {typeOpen && (
-                            <div className="ml-2.5 sm:ml-6 border-l border-[#E4E7EC] dark:border-[#242F3D] divide-y divide-[#F0F2F5] dark:divide-[#1E2733]">
-                              {typeGroup.entries.map((entry) => {
-                                const p = progress[entry.id];
-                                const isExpanded = expandedId === entry.id;
-                                const statusText = STATUS_LABELS[p?.status || 'new'];
-
-                                return (
-                                  <div key={entry.id} className="transition-colors">
-                                    <div className="flex items-center justify-between gap-1.5 sm:gap-2 pl-2 sm:pl-3 pr-1.5 sm:pr-4 py-2.5 hover:bg-[#FAFBFD] dark:hover:bg-[#1B2430]">
-                                      <button
-                                        type="button"
-                                        onClick={() => setExpandedId(isExpanded ? null : entry.id)}
-                                        className="flex-1 min-w-0 text-left space-y-0.5 cursor-pointer"
-                                      >
-                                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                                          <span className="font-editorial text-base sm:text-lg font-semibold text-[#14181F] dark:text-[#EDF1F7]">
-                                            {entry.term}
-                                          </span>
-                                          <span className="text-xs sm:text-sm text-[#3674DE] dark:text-[#85B4FB]">
-                                            {entry.trMeaning}
-                                          </span>
-                                        </div>
-                                        <p className="text-[11px] sm:text-xs text-[#64748B] dark:text-[#8E9CAD]">
-                                          <span className="font-mono">{entry.level}</span>{' '}
-                                          <span aria-hidden="true">·</span> {entry.topic}{' '}
-                                          <span aria-hidden="true">·</span> {statusText}
-                                          {entry.isCustom ? (
-                                            <>
-                                              {' '}
-                                              <span aria-hidden="true">·</span> Kişisel
-                                            </>
-                                          ) : null}
-                                        </p>
-                                      </button>
-
-                                      <div className="flex items-center gap-0.5 shrink-0">
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            speakEnglish(entry.term, {
-                                              accent: settings.accent,
-                                              rate: settings.speechRate,
-                                              gender: settings.voiceGender,
-                                              voiceURI: settings.voiceURI,
-                                            })
-                                          }
-                                          className="min-h-[34px] min-w-[30px] sm:min-w-[34px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#EEF2F6] dark:hover:bg-[#253040] cursor-pointer"
-                                          aria-label={`${entry.term} telaffuzu`}
-                                        >
-                                          <Volume2 className="w-4 h-4" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => onToggleViewed(entry.id)}
-                                          className={`min-h-[34px] min-w-[30px] sm:min-w-[34px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
-                                            p?.viewed
-                                              ? 'text-[#3674DE] dark:text-[#85B4FB]'
-                                              : 'text-[#526071] dark:text-[#94A3B8] hover:bg-[#EEF2F6] dark:hover:bg-[#253040]'
-                                          }`}
-                                          aria-label={
-                                            p?.viewed
-                                              ? 'Görüldü işaretini kaldır'
-                                              : 'Görüldü olarak işaretle'
-                                          }
-                                          title={
-                                            p?.viewed
-                                              ? 'Görüldü işaretini kaldır'
-                                              : 'Görüldü olarak işaretle'
-                                          }
-                                        >
-                                          <Eye className="w-4 h-4" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => onToggleFavorite(entry.id)}
-                                          className={`min-h-[34px] min-w-[30px] sm:min-w-[34px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
-                                            p?.favorite
-                                              ? 'text-[#B45309] dark:text-[#FBBF24]'
-                                              : 'text-[#526071] dark:text-[#94A3B8] hover:bg-[#EEF2F6] dark:hover:bg-[#253040]'
-                                          }`}
-                                          aria-label={
-                                            p?.favorite ? 'Kaydedilenlerden çıkar' : 'Kaydet'
-                                          }
-                                          title={p?.favorite ? 'Kaydedilenlerden çıkar' : 'Kaydet'}
-                                        >
-                                          <Bookmark
-                                            className="w-4 h-4"
-                                            fill={p?.favorite ? 'currentColor' : 'none'}
-                                          />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => setExpandedId(isExpanded ? null : entry.id)}
-                                          className="min-h-[34px] min-w-[26px] sm:min-w-[30px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#EEF2F6] dark:hover:bg-[#253040] cursor-pointer"
-                                          aria-label={isExpanded ? 'Detayı gizle' : 'Detayı aç'}
-                                        >
-                                          {isExpanded ? (
-                                            <ChevronUp className="w-4 h-4" />
-                                          ) : (
-                                            <ChevronDown className="w-4 h-4" />
-                                          )}
-                                        </button>
-                                      </div>
-                                    </div>
-
-                                    {isExpanded && (
-                                      <div className="pl-3 pr-3 sm:pr-4 pb-4 pt-2 bg-[#FAFBFD] dark:bg-[#131A22] space-y-3 border-t border-[#F0F2F5] dark:border-[#1E2733]">
-                                        {entry.ipa && (
-                                          <p className="font-mono text-xs text-[#64748B] dark:text-[#8E9CAD]">
-                                            {entry.ipa} <span aria-hidden="true">·</span>{' '}
-                                            {entry.partOfSpeech}
-                                          </p>
-                                        )}
-
-                                        <p className="text-sm text-[#394654] dark:text-[#C5D0DC]">
-                                          {entry.enDefinition}
-                                        </p>
-
-                                        {entry.altMeanings && entry.altMeanings.length > 0 && (
-                                          <p className="text-xs text-[#526071] dark:text-[#94A3B8]">
-                                            <span className="font-medium text-[#394654] dark:text-[#C5D0DC]">
-                                              Diğer anlamlar:
-                                            </span>{' '}
-                                            {entry.altMeanings.join(', ')}
-                                          </p>
-                                        )}
-
-                                        <div className="pt-1 space-y-1">
-                                          <div className="flex items-start gap-2">
-                                            <p className="text-sm text-[#14181F] dark:text-[#EDF1F7]">
-                                              “{entry.exampleEn}”
-                                            </p>
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                speakEnglish(entry.exampleEn, {
-                                                  accent: settings.accent,
-                                                  rate: settings.speechRate,
-                                                  gender: settings.voiceGender,
-                                                  voiceURI: settings.voiceURI,
-                                                })
-                                              }
-                                              className="min-h-[28px] min-w-[28px] flex items-center justify-center rounded text-[#64748B] hover:bg-[#E8EDF2] dark:hover:bg-[#222C38] shrink-0 cursor-pointer"
-                                              aria-label="Örnek cümleyi dinle"
-                                            >
-                                              <Volume2 className="w-3.5 h-3.5" />
-                                            </button>
-                                          </div>
-                                          <p className="text-xs text-[#526071] dark:text-[#94A3B8]">
-                                            {entry.exampleTr}
-                                          </p>
-                                        </div>
-
-                                        {entry.usageNote && (
-                                          <p className="text-xs text-[#7C4A03] dark:text-[#FCD34D] bg-[#FFFBEB] dark:bg-[#2A1E0A] px-3 py-2 rounded-lg">
-                                            <strong>Not:</strong> {entry.usageNote}
-                                          </p>
-                                        )}
-
-                                        {entry.related && entry.related.length > 0 && (
-                                          <p className="text-xs text-[#526071] dark:text-[#94A3B8]">
-                                            <span className="font-medium text-[#394654] dark:text-[#C5D0DC]">
-                                              İlişkili:
-                                            </span>{' '}
-                                            {entry.related.join(' · ')}
-                                          </p>
-                                        )}
-
-                                        <div className="flex flex-wrap items-center gap-2 pt-1">
-                                          {onSetBucket &&
-                                            (
-                                              [
-                                                { id: 'to_study' as const, label: 'Çalışılacak' },
-                                                {
-                                                  id: 'to_review' as const,
-                                                  label: 'Tekrar Edilecek',
-                                                },
-                                                { id: 'known' as const, label: 'Biliyorum' },
-                                              ] as const
-                                            ).map((opt) => {
-                                              const active = p?.bucket === opt.id;
-                                              return (
-                                                <button
-                                                  key={opt.id}
-                                                  type="button"
-                                                  onClick={() =>
-                                                    onSetBucket(entry.id, active ? null : opt.id)
-                                                  }
-                                                  className={`min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
-                                                    active
-                                                      ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#3674DE] dark:text-[#9AC2FC]'
-                                                      : 'border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7]'
-                                                  }`}
-                                                >
-                                                  {opt.label}
-                                                </button>
-                                              );
-                                            })}
-
-                                          {entry.isCustom && (
-                                            <>
-                                              {confirmDeleteId === entry.id ? (
-                                                <div className="inline-flex items-center gap-2">
-                                                  <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                      onDeleteEntry(entry.id);
-                                                      setConfirmDeleteId(null);
-                                                    }}
-                                                    className="min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#B91C1C] text-white hover:bg-[#991B1B] cursor-pointer"
-                                                  >
-                                                    Silmeyi Onayla
-                                                  </button>
-                                                  <button
-                                                    type="button"
-                                                    onClick={() => setConfirmDeleteId(null)}
-                                                    className="min-h-[36px] px-2.5 text-xs text-[#526071] dark:text-[#94A3B8] cursor-pointer"
-                                                  >
-                                                    İptal
-                                                  </button>
-                                                </div>
-                                              ) : (
-                                                <button
-                                                  type="button"
-                                                  onClick={() => setConfirmDeleteId(entry.id)}
-                                                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E5B8B8] dark:border-[#5C2B2B] text-[#991B1B] dark:text-[#FCA5A5] hover:bg-[#FEF2F2] dark:hover:bg-[#2A1414] cursor-pointer"
-                                                >
-                                                  <Trash2 className="w-3.5 h-3.5" />
-                                                  Sil
-                                                </button>
-                                              )}
-                                            </>
-                                          )}
-                                        </div>
-                                      </div>
-                                    )}
+                          {typeOpen &&
+                            (() => {
+                              const key = `${group.letter}:${typeGroup.type}`;
+                              const total = typeGroup.entries.length;
+                              const subTotalPages = Math.max(1, Math.ceil(total / pageSize));
+                              const currentSubPage = Math.min(typePages[key] || 1, subTotalPages);
+                              const start = (currentSubPage - 1) * pageSize;
+                              const pagedSubEntries = typeGroup.entries.slice(
+                                start,
+                                start + pageSize
+                              );
+                              return (
+                                <div
+                                  ref={(el) => {
+                                    subfolderRefs.current[key] = el;
+                                  }}
+                                  className="ml-2.5 sm:ml-6 border-l border-[#E4E7EC] dark:border-[#242F3D] scroll-mt-[62px]"
+                                >
+                                  <div className="divide-y divide-[#F0F2F5] dark:divide-[#1E2733]">
+                                    {pagedSubEntries.map((entry) => renderEntryRow(entry, true))}
                                   </div>
-                                );
-                              })}
-                            </div>
-                          )}
+                                  {total > pageSize && (
+                                    <PaginationBar
+                                      compact
+                                      showSizeSelect={false}
+                                      page={currentSubPage}
+                                      totalItems={total}
+                                      pageSize={pageSize}
+                                      onPageChange={(next) => {
+                                        setTypePages((prev) => ({ ...prev, [key]: next }));
+                                        requestAnimationFrame(() => {
+                                          subfolderRefs.current[key]?.scrollIntoView({
+                                            behavior: 'smooth',
+                                            block: 'start',
+                                          });
+                                        });
+                                      }}
+                                    />
+                                  )}
+                                </div>
+                              );
+                            })()}
                         </div>
                       );
                     })}

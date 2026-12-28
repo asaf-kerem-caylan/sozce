@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
@@ -13,6 +13,7 @@ import {
 import { CEFR_LEVELS, ENTRY_TYPE_LABELS, normalizeText } from '../data/curriculum';
 import { speakEnglish } from '../lib/speech';
 import { AppSettings, CardBucket, CardProgress, CEFRLevel, VocabEntry } from '../types';
+import { PageSizeSelect, PaginationBar, usePageSize } from './PaginationBar';
 
 interface BucketsViewProps {
   entries: VocabEntry[];
@@ -65,6 +66,9 @@ export const BucketsView: React.FC<BucketsViewProps> = ({
   const [levelFilter, setLevelFilter] = useState<CEFRLevel | 'all'>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [pageSize, setPageSize] = usePageSize();
+  const [page, setPage] = useState(1);
+  const listTopRef = useRef<HTMLDivElement | null>(null);
 
   const counts = useMemo(() => {
     const c: Record<CardBucket, number> = { to_study: 0, to_review: 0, known: 0 };
@@ -94,6 +98,17 @@ export const BucketsView: React.FC<BucketsViewProps> = ({
       return true;
     });
   }, [levelFilter, query, tabEntries]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [activeTab, query, levelFilter, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pagedEntries = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, safePage, pageSize]);
 
   const activeMeta = TABS.find((t) => t.id === activeTab) || TABS[0];
 
@@ -199,19 +214,22 @@ export const BucketsView: React.FC<BucketsViewProps> = ({
             )}
           </div>
 
-          <select
-            aria-label="Seviye filtresi"
-            value={levelFilter}
-            onChange={(e) => setLevelFilter(e.target.value as CEFRLevel | 'all')}
-            className="min-h-[42px] px-3 py-2 text-xs font-medium rounded-xl border border-[#D4DBE3] dark:border-[#2A3644] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7]"
-          >
-            <option value="all">Tüm seviyeler</option>
-            {CEFR_LEVELS.map((l) => (
-              <option key={l} value={l}>
-                {l}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="Seviye filtresi"
+              value={levelFilter}
+              onChange={(e) => setLevelFilter(e.target.value as CEFRLevel | 'all')}
+              className="flex-1 sm:flex-initial min-h-[42px] px-3 py-2 text-xs font-medium rounded-xl border border-[#D4DBE3] dark:border-[#2A3644] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7]"
+            >
+              <option value="all">Tüm seviyeler</option>
+              {CEFR_LEVELS.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <PageSizeSelect value={pageSize} onChange={setPageSize} className="min-h-[42px] rounded-xl px-3" />
+          </div>
         </div>
       )}
 
@@ -249,8 +267,9 @@ export const BucketsView: React.FC<BucketsViewProps> = ({
           </button>
         </div>
       ) : (
-        <div className="rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] divide-y divide-[#EBEEF2] dark:divide-[#222C38] overflow-hidden">
-          {filtered.map((entry) => {
+        <div ref={listTopRef} className="space-y-3 scroll-mt-[62px]">
+          <div className="rounded-xl bg-white dark:bg-[#161D26] border border-[#E4E7EC] dark:border-[#242F3D] divide-y divide-[#EBEEF2] dark:divide-[#222C38] overflow-hidden">
+          {pagedEntries.map((entry) => {
             const isExpanded = expandedId === entry.id;
             return (
               <div key={entry.id}>
@@ -368,6 +387,15 @@ export const BucketsView: React.FC<BucketsViewProps> = ({
               </div>
             );
           })}
+          </div>
+          <PaginationBar
+            page={safePage}
+            totalItems={filtered.length}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            scrollTargetRef={listTopRef}
+          />
         </div>
       )}
     </div>
