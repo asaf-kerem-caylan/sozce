@@ -5,44 +5,56 @@ import { C1_C2_ENTRIES } from './levels/c1c2';
 import { A1_PACK } from './packs/a1Pack';
 import { A1_PACK_2 } from './packs/a1Pack2';
 import { A1_PACK_3 } from './packs/a1Pack3';
+import { A1_PACK_4 } from './packs/a1Pack4';
 import { A2_PACK } from './packs/a2Pack';
 import { A2_PACK_2 } from './packs/a2Pack2';
 import { A2_PACK_3 } from './packs/a2Pack3';
+import { A2_PACK_4 } from './packs/a2Pack4';
 import { B1_PACK } from './packs/b1Pack';
 import { B1_PACK_2 } from './packs/b1Pack2';
 import { B1_PACK_3 } from './packs/b1Pack3';
+import { B1_PACK_4 } from './packs/b1Pack4';
 import { B2_PACK } from './packs/b2Pack';
 import { B2_PACK_2 } from './packs/b2Pack2';
 import { B2_PACK_3 } from './packs/b2Pack3';
+import { B2_PACK_4 } from './packs/b2Pack4';
 import { C1_PACK } from './packs/c1Pack';
 import { C1_PACK_2 } from './packs/c1Pack2';
 import { C1_PACK_3 } from './packs/c1Pack3';
+import { C1_PACK_4 } from './packs/c1Pack4';
 import { C2_PACK } from './packs/c2Pack';
 import { C2_PACK_2 } from './packs/c2Pack2';
 import { C2_PACK_3 } from './packs/c2Pack3';
+import { C2_PACK_4 } from './packs/c2Pack4';
 
 export const BUILT_IN_ENTRIES: VocabEntry[] = [
   ...A1_A2_ENTRIES,
   ...A1_PACK,
   ...A1_PACK_2,
   ...A1_PACK_3,
+  ...A1_PACK_4,
   ...A2_PACK,
   ...A2_PACK_2,
   ...A2_PACK_3,
+  ...A2_PACK_4,
   ...B1_B2_ENTRIES,
   ...B1_PACK,
   ...B1_PACK_2,
   ...B1_PACK_3,
+  ...B1_PACK_4,
   ...B2_PACK,
   ...B2_PACK_2,
   ...B2_PACK_3,
+  ...B2_PACK_4,
   ...C1_C2_ENTRIES,
   ...C1_PACK,
   ...C1_PACK_2,
   ...C1_PACK_3,
+  ...C1_PACK_4,
   ...C2_PACK,
   ...C2_PACK_2,
   ...C2_PACK_3,
+  ...C2_PACK_4,
 ];
 
 export const CEFR_LEVELS: CEFRLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
