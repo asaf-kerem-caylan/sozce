@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   Bookmark,
   BookOpen,
   CheckCircle2,
@@ -76,6 +77,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
   }, [settings.randomTypes]);
 
   const [history, setHistory] = useState<string[]>([]);
+  const [forwardHistory, setForwardHistory] = useState<string[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [flipped, setFlipped] = useState(false);
   const [slideshowMode, setSlideshowMode] = useState<'off' | 'silent' | 'voiced'>('off');
@@ -403,6 +405,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
     if (currentId) {
       setHistory((prev) => [...prev.slice(-19), currentId]);
     }
+    setForwardHistory([]);
     setCurrentId(next.id);
     setFlipped(false);
   }, [currentId, eligibleEntries, pickRandomFrom]);
@@ -635,6 +638,9 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
       const id = history[i];
       const entry = entryMap.get(id);
       if (entry && levelSet.has(entry.level) && typeSet.has(entry.type) && !progress[id]?.bucket) {
+        if (currentId) {
+          setForwardHistory((prev) => [...prev.slice(-19), currentId]);
+        }
         setHistory(history.slice(0, i));
         setCurrentId(id);
         setFlipped(false);
@@ -642,7 +648,28 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
       }
     }
     setHistory([]);
-  }, [entryMap, history, progress, selectedLevels, selectedTypes]);
+  }, [currentId, entryMap, history, progress, selectedLevels, selectedTypes]);
+
+  const handleGoForward = useCallback(() => {
+    setSlideshowMode('off');
+    haltSpeech();
+    const levelSet = new Set<CEFRLevel>(selectedLevels);
+    const typeSet = new Set<EntryType>(selectedTypes);
+    for (let i = forwardHistory.length - 1; i >= 0; i--) {
+      const id = forwardHistory[i];
+      const entry = entryMap.get(id);
+      if (entry && levelSet.has(entry.level) && typeSet.has(entry.type) && !progress[id]?.bucket) {
+        if (currentId) {
+          setHistory((prev) => [...prev.slice(-19), currentId]);
+        }
+        setForwardHistory(forwardHistory.slice(0, i));
+        setCurrentId(id);
+        setFlipped(false);
+        return;
+      }
+    }
+    setForwardHistory([]);
+  }, [currentId, entryMap, forwardHistory, progress, selectedLevels, selectedTypes]);
 
   const canGoBack = useMemo(() => {
     const levelSet = new Set<CEFRLevel>(selectedLevels);
@@ -652,6 +679,15 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
       return !!entry && levelSet.has(entry.level) && typeSet.has(entry.type) && !progress[id]?.bucket;
     });
   }, [entryMap, history, progress, selectedLevels, selectedTypes]);
+
+  const canGoForward = useMemo(() => {
+    const levelSet = new Set<CEFRLevel>(selectedLevels);
+    const typeSet = new Set<EntryType>(selectedTypes);
+    return forwardHistory.some((id) => {
+      const entry = entryMap.get(id);
+      return !!entry && levelSet.has(entry.level) && typeSet.has(entry.type) && !progress[id]?.bucket;
+    });
+  }, [entryMap, forwardHistory, progress, selectedLevels, selectedTypes]);
 
   const handleClassify = useCallback(
     (bucket: CardBucket) => {
@@ -714,9 +750,16 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
       } else if (e.key === '3') {
         e.preventDefault();
         handleClassify('known');
-      } else if (e.key.toLowerCase() === 'r' || e.key === 'ArrowRight') {
+      } else if (e.key.toLowerCase() === 'r') {
         e.preventDefault();
         handleRefreshRandom();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        if (canGoForward) {
+          handleGoForward();
+        } else {
+          handleRefreshRandom();
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         handleGoBack();
@@ -743,9 +786,11 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     activeEntry,
+    canGoForward,
     flipped,
     handleClassify,
     handleGoBack,
+    handleGoForward,
     handleRefreshRandom,
     handleToggleSlideshow,
     isCombinedView,
@@ -938,65 +983,6 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleToggleSlideshow('silent');
-                      }}
-                      aria-pressed={slideshowMode === 'silent'}
-                      aria-label={
-                        slideshowMode === 'silent'
-                          ? 'Sessiz slideshow duraklat (S)'
-                          : 'Sessiz slideshow başlat (S)'
-                      }
-                      title={
-                        slideshowMode === 'silent'
-                          ? 'Sessiz slideshow duraklat (S)'
-                          : 'Sessiz slideshow başlat (S)'
-                      }
-                      className={`min-h-[26px] min-w-[26px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${
-                        slideshowMode === 'silent'
-                          ? 'text-[#357ABD] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
-                          : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
-                      }`}
-                    >
-                      {slideshowMode === 'silent' ? (
-                        <Pause className="w-3.5 h-3.5" fill="currentColor" aria-hidden="true" />
-                      ) : (
-                        <Play className="w-3.5 h-3.5" fill="currentColor" aria-hidden="true" />
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleToggleSlideshow('voiced');
-                      }}
-                      aria-pressed={slideshowMode === 'voiced'}
-                      aria-label={
-                        slideshowMode === 'voiced'
-                          ? 'Sesli slideshow duraklat (V)'
-                          : 'Sesli slideshow başlat (V)'
-                      }
-                      title={
-                        slideshowMode === 'voiced'
-                          ? 'Sesli slideshow duraklat (V)'
-                          : 'Sesli slideshow başlat (V)'
-                      }
-                      className={`inline-flex items-center justify-center gap-0.5 min-h-[26px] px-1.5 rounded-md transition-colors shrink-0 cursor-pointer ${
-                        slideshowMode === 'voiced'
-                          ? 'text-[#357ABD] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
-                          : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
-                      }`}
-                    >
-                      {slideshowMode === 'voiced' ? (
-                        <Pause className="w-3 h-3" fill="currentColor" aria-hidden="true" />
-                      ) : (
-                        <Play className="w-3 h-3" fill="currentColor" aria-hidden="true" />
-                      )}
-                      <Volume2 className="w-3 h-3" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
                         onToggleFavorite(activeEntry.id);
                       }}
                       aria-pressed={Boolean(progress[activeEntry.id]?.favorite)}
@@ -1181,65 +1167,6 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleToggleSlideshow('silent');
-                      }}
-                      aria-pressed={slideshowMode === 'silent'}
-                      aria-label={
-                        slideshowMode === 'silent'
-                          ? 'Sessiz slideshow duraklat (S)'
-                          : 'Sessiz slideshow başlat (S)'
-                      }
-                      title={
-                        slideshowMode === 'silent'
-                          ? 'Sessiz slideshow duraklat (S)'
-                          : 'Sessiz slideshow başlat (S)'
-                      }
-                      className={`min-h-[26px] min-w-[26px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${
-                        slideshowMode === 'silent'
-                          ? 'text-[#357ABD] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
-                          : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
-                      }`}
-                    >
-                      {slideshowMode === 'silent' ? (
-                        <Pause className="w-3.5 h-3.5" fill="currentColor" aria-hidden="true" />
-                      ) : (
-                        <Play className="w-3.5 h-3.5" fill="currentColor" aria-hidden="true" />
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleToggleSlideshow('voiced');
-                      }}
-                      aria-pressed={slideshowMode === 'voiced'}
-                      aria-label={
-                        slideshowMode === 'voiced'
-                          ? 'Sesli slideshow duraklat (V)'
-                          : 'Sesli slideshow başlat (V)'
-                      }
-                      title={
-                        slideshowMode === 'voiced'
-                          ? 'Sesli slideshow duraklat (V)'
-                          : 'Sesli slideshow başlat (V)'
-                      }
-                      className={`inline-flex items-center justify-center gap-0.5 min-h-[26px] px-1.5 rounded-md transition-colors shrink-0 cursor-pointer ${
-                        slideshowMode === 'voiced'
-                          ? 'text-[#357ABD] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
-                          : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
-                      }`}
-                    >
-                      {slideshowMode === 'voiced' ? (
-                        <Pause className="w-3 h-3" fill="currentColor" aria-hidden="true" />
-                      ) : (
-                        <Play className="w-3 h-3" fill="currentColor" aria-hidden="true" />
-                      )}
-                      <Volume2 className="w-3 h-3" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
                         onToggleFavorite(activeEntry.id);
                       }}
                       aria-pressed={Boolean(progress[activeEntry.id]?.favorite)}
@@ -1340,65 +1267,6 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                       className={`min-h-[26px] min-w-[26px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${viewToggleMeta.className}`}
                     >
                       <viewToggleMeta.Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleToggleSlideshow('silent');
-                      }}
-                      aria-pressed={slideshowMode === 'silent'}
-                      aria-label={
-                        slideshowMode === 'silent'
-                          ? 'Sessiz slideshow duraklat (S)'
-                          : 'Sessiz slideshow başlat (S)'
-                      }
-                      title={
-                        slideshowMode === 'silent'
-                          ? 'Sessiz slideshow duraklat (S)'
-                          : 'Sessiz slideshow başlat (S)'
-                      }
-                      className={`min-h-[26px] min-w-[26px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${
-                        slideshowMode === 'silent'
-                          ? 'text-[#357ABD] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
-                          : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
-                      }`}
-                    >
-                      {slideshowMode === 'silent' ? (
-                        <Pause className="w-3.5 h-3.5" fill="currentColor" aria-hidden="true" />
-                      ) : (
-                        <Play className="w-3.5 h-3.5" fill="currentColor" aria-hidden="true" />
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleToggleSlideshow('voiced');
-                      }}
-                      aria-pressed={slideshowMode === 'voiced'}
-                      aria-label={
-                        slideshowMode === 'voiced'
-                          ? 'Sesli slideshow duraklat (V)'
-                          : 'Sesli slideshow başlat (V)'
-                      }
-                      title={
-                        slideshowMode === 'voiced'
-                          ? 'Sesli slideshow duraklat (V)'
-                          : 'Sesli slideshow başlat (V)'
-                      }
-                      className={`inline-flex items-center justify-center gap-0.5 min-h-[26px] px-1.5 rounded-md transition-colors shrink-0 cursor-pointer ${
-                        slideshowMode === 'voiced'
-                          ? 'text-[#357ABD] dark:text-[#85B4FB] bg-[#EEF4FE] dark:bg-[#15253E]'
-                          : 'text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38]'
-                      }`}
-                    >
-                      {slideshowMode === 'voiced' ? (
-                        <Pause className="w-3 h-3" fill="currentColor" aria-hidden="true" />
-                      ) : (
-                        <Play className="w-3 h-3" fill="currentColor" aria-hidden="true" />
-                      )}
-                      <Volume2 className="w-3 h-3" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
@@ -1546,13 +1414,13 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
             </button>
           </div>
 
-          {/* Refresh Random, Back, Flip & Listen Strip */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Refresh Random, Back, Forward, Flip, Slideshow & Listen Strip */}
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
               onClick={handleGoBack}
               disabled={!canGoBack}
-              className="inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[54px] min-w-[48px] sm:min-w-[52px] px-1.5 sm:px-3.5 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[10px] sm:text-sm font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
+              className="inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 min-h-[54px] min-w-[40px] sm:min-w-[52px] px-1 sm:px-2.5 rounded-xl border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[9.5px] sm:text-sm font-medium text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
               aria-label="Önceki kart (Sol ok)"
               title="Önceki (Sol ok)"
             >
@@ -1560,50 +1428,109 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
               <span className="leading-none">Önceki</span>
             </button>
 
+            {canGoForward && (
+              <button
+                type="button"
+                onClick={handleGoForward}
+                className="inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 min-h-[54px] min-w-[38px] sm:min-w-[52px] px-1 sm:px-2.5 rounded-xl border border-[#4F8FF7]/60 dark:border-[#74A8FA]/60 bg-[#EEF4FE] dark:bg-[#15253E] text-[9.5px] sm:text-sm font-medium text-[#357ABD] dark:text-[#85B4FB] hover:border-[#4F8FF7] transition-colors cursor-pointer shrink-0"
+                aria-label="Sonraki karta ileri git (Sağ ok)"
+                title="İleri (Sağ ok)"
+              >
+                <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+                <span className="leading-none">İleri</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleRefreshRandom}
               disabled={eligibleEntries.length <= 1}
-              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-[54px] px-2.5 sm:px-4 rounded-xl bg-[#4F8FF7] text-white text-xs sm:text-base font-semibold hover:bg-[#3674DE] dark:hover:bg-[#649FF9] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              aria-label="Rastgele kartı yenile (R)"
+              title="Yenile (R)"
+              className="flex-1 min-w-[52px] inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[54px] px-1.5 sm:px-4 rounded-xl bg-[#4F8FF7] text-white text-[10.5px] sm:text-base font-semibold hover:bg-[#3674DE] dark:hover:bg-[#649FF9] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               <Shuffle className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" aria-hidden="true" />
-              <span className="leading-tight text-center">Rastgele Kartı Yenile</span>
+              <span className="leading-none">Yenile</span>
+            </button>
+
+            {!isCombinedView && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSlideshowMode('off');
+                  setFlipped((f) => !f);
+                }}
+                aria-pressed={flipped}
+                className={`inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 min-h-[54px] min-w-[38px] sm:min-w-[52px] px-1 sm:px-2.5 rounded-xl border text-[9.5px] sm:text-sm font-medium transition-colors shrink-0 cursor-pointer ${
+                  flipped
+                    ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#357ABD] dark:text-[#85B4FB]'
+                    : 'border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] hover:text-[#357ABD] dark:hover:text-[#85B4FB]'
+                }`}
+                aria-label={flipped ? 'Kartın ön yüzünü göster' : 'Kartı çevir ve anlamını göster'}
+                title="Çevir (Boşluk)"
+              >
+                <Repeat2 className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+                <span className="leading-none">Çevir</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => handleToggleSlideshow('silent')}
+              aria-pressed={slideshowMode === 'silent'}
+              aria-label={
+                slideshowMode === 'silent'
+                  ? 'Sessiz slideshow duraklat (S)'
+                  : 'Sessiz slideshow başlat (S)'
+              }
+              title={
+                slideshowMode === 'silent'
+                  ? 'Sessiz slideshow duraklat (S)'
+                  : 'Sessiz slideshow başlat (S)'
+              }
+              className={`inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 min-h-[54px] min-w-[38px] sm:min-w-[52px] px-1 sm:px-2.5 rounded-xl border text-[9.5px] sm:text-sm font-medium transition-colors cursor-pointer shrink-0 ${
+                slideshowMode === 'silent'
+                  ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#357ABD] dark:text-[#85B4FB]'
+                  : 'border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] hover:text-[#357ABD] dark:hover:text-[#85B4FB]'
+              }`}
+            >
+              {slideshowMode === 'silent' ? (
+                <Pause className="w-4 h-4 sm:w-4 sm:h-4" fill="currentColor" aria-hidden="true" />
+              ) : (
+                <Play className="w-4 h-4 sm:w-4 sm:h-4" fill="currentColor" aria-hidden="true" />
+              )}
+              <span className="leading-none">Slayt</span>
             </button>
 
             <button
               type="button"
-              onClick={() => {
-                setSlideshowMode('off');
-                setFlipped((f) => !f);
-              }}
-              disabled={isCombinedView}
-              aria-pressed={!isCombinedView && flipped}
-              className={`inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[54px] min-w-[48px] sm:min-w-[52px] px-1.5 sm:px-3.5 rounded-xl border text-[10px] sm:text-sm font-medium transition-colors shrink-0 ${
-                isCombinedView
-                  ? 'border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] opacity-40 cursor-not-allowed'
-                  : flipped
-                  ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#357ABD] dark:text-[#85B4FB] cursor-pointer'
-                  : 'border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] hover:text-[#357ABD] dark:hover:text-[#85B4FB] cursor-pointer'
-              }`}
+              onClick={() => handleToggleSlideshow('voiced')}
+              aria-pressed={slideshowMode === 'voiced'}
               aria-label={
-                isMeaningOnly
-                  ? 'Sade görünümde kelime ve anlam birlikte açık'
-                  : isCombinedView
-                  ? 'Alt alta görünümde tüm bilgiler açık'
-                  : flipped
-                  ? 'Kartın ön yüzünü göster'
-                  : 'Kartı çevir ve anlamını göster'
+                slideshowMode === 'voiced'
+                  ? 'Sesli slideshow duraklat (V)'
+                  : 'Sesli slideshow başlat (V)'
               }
               title={
-                isMeaningOnly
-                  ? 'Sade görünümde kelime ve anlam birlikte açık'
-                  : isCombinedView
-                  ? 'Alt alta görünümde tüm bilgiler açık'
-                  : 'Çevir (Boşluk)'
+                slideshowMode === 'voiced'
+                  ? 'Sesli slideshow duraklat (V)'
+                  : 'Sesli slideshow başlat (V)'
               }
+              className={`inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 min-h-[54px] min-w-[40px] sm:min-w-[58px] px-1 sm:px-2.5 rounded-xl border text-[9.5px] sm:text-sm font-medium transition-colors cursor-pointer shrink-0 ${
+                slideshowMode === 'voiced'
+                  ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#357ABD] dark:text-[#85B4FB]'
+                  : 'border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] hover:text-[#357ABD] dark:hover:text-[#85B4FB]'
+              }`}
             >
-              <Repeat2 className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
-              <span className="leading-none">Çevir</span>
+              <span className="inline-flex items-center justify-center gap-0.5">
+                {slideshowMode === 'voiced' ? (
+                  <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="currentColor" aria-hidden="true" />
+                ) : (
+                  <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="currentColor" aria-hidden="true" />
+                )}
+                <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
+              </span>
+              <span className="leading-none">Sesli</span>
             </button>
 
             <button
@@ -1619,7 +1546,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                   playSpeech('term', activeEntry.term);
                 }
               }}
-              className={`inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[54px] min-w-[48px] sm:min-w-[52px] px-1.5 sm:px-3.5 rounded-xl border text-[10px] sm:text-sm font-medium transition-colors cursor-pointer shrink-0 ${
+              className={`inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 min-h-[54px] min-w-[38px] sm:min-w-[52px] px-1 sm:px-2.5 rounded-xl border text-[9.5px] sm:text-sm font-medium transition-colors cursor-pointer shrink-0 ${
                 speakingTarget !== null
                   ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#EEF4FE] dark:bg-[#15253E] text-[#357ABD] dark:text-[#85B4FB]'
                   : 'border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] hover:text-[#357ABD] dark:hover:text-[#85B4FB]'
