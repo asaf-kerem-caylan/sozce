@@ -6,6 +6,7 @@ export interface SpeechOptions {
   gender?: VoiceGender;
   voiceURI?: string;
   onStart?: () => void;
+  onBoundary?: (charIndex: number, charLength?: number) => void;
   onEnd?: () => void;
 }
 
@@ -239,6 +240,7 @@ export function speakEnglish(text: string, options: SpeechOptions = {}): boolean
   const rate = options.rate ?? 0.95;
   const gender = options.gender ?? 'male';
   const onStart = options.onStart;
+  const onBoundary = options.onBoundary;
   const onEnd = options.onEnd;
   const synth = window.speechSynthesis;
   const seq = ++speakSeq;
@@ -292,6 +294,15 @@ export function speakEnglish(text: string, options: SpeechOptions = {}): boolean
       if (seq === speakSeq) {
         onStart?.();
       }
+    };
+    utterance.onboundary = (event) => {
+      if (seq !== speakSeq || !onBoundary) return;
+      if (event.name && event.name !== 'word') return;
+      const len =
+        typeof event.charLength === 'number' && event.charLength > 0
+          ? event.charLength
+          : undefined;
+      onBoundary(event.charIndex, len);
     };
     utterance.onend = () => {
       lastAudioActiveAt = Date.now();

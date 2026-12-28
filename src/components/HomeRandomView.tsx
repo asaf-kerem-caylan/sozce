@@ -81,6 +81,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
   const [slideshowMode, setSlideshowMode] = useState<'off' | 'silent' | 'voiced'>('off');
   const slideshowPlaying = slideshowMode !== 'off';
   const [speakingTarget, setSpeakingTarget] = useState<'term' | 'example' | null>(null);
+  const [activeWordRange, setActiveWordRange] = useState<{ start: number; end: number } | null>(null);
   const speakTokenRef = useRef(0);
   const speakSafetyRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chainTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -173,7 +174,30 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
     }
     stopSpeaking();
     setSpeakingTarget(null);
+    setActiveWordRange(null);
   }, []);
+
+  const getWordRange = useCallback(
+    (text: string, charIndex: number, charLength?: number) => {
+      if (charIndex < 0 || charIndex >= text.length) return null;
+      let start = charIndex;
+      while (start < text.length && /[\s"“‘'(]/.test(text[start])) {
+        start += 1;
+      }
+      if (start >= text.length) return null;
+      let end = start;
+      if (typeof charLength === 'number' && charLength > 0 && start === charIndex) {
+        end = Math.min(text.length, start + charLength);
+      } else {
+        while (end < text.length && !/[\s,;:.!?"”’'()[\]]/.test(text[end])) {
+          end += 1;
+        }
+      }
+      if (end <= start) return null;
+      return { start, end };
+    },
+    []
+  );
 
   const playSpeech = useCallback(
     (target: 'term' | 'example', text: string, onEnd?: () => void): boolean => {
@@ -201,10 +225,12 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
           speakSafetyRef.current = null;
         }
         setSpeakingTarget(null);
+        setActiveWordRange(null);
       };
 
       // Clear any previous vibration until this utterance actually starts emitting audio
       setSpeakingTarget(null);
+      setActiveWordRange(null);
 
       const started = speakEnglish(clean, {
         accent: settings.accent,
@@ -216,6 +242,14 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
           setSpeakingTarget(target);
           speakSafetyRef.current = setTimeout(clearVibe, vibeDurationMs);
         },
+        onBoundary:
+          target === 'example'
+            ? (charIndex, charLength) => {
+                if (speakTokenRef.current !== token) return;
+                const range = getWordRange(clean, charIndex, charLength);
+                if (range) setActiveWordRange(range);
+              }
+            : undefined,
         onEnd: () => {
           clearVibe();
           onEnd?.();
@@ -227,7 +261,41 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
       }
       return true;
     },
-    [settings.accent, settings.speechRate, settings.voiceGender, settings.voiceURI]
+    [getWordRange, settings.accent, settings.speechRate, settings.voiceGender, settings.voiceURI]
+  );
+
+  const renderExampleText = useCallback(
+    (rawText: string) => {
+      const text = rawText.trim();
+      const isExampleSpeaking = speakingTarget === 'example';
+      if (!isExampleSpeaking) {
+        return (
+          <p className="text-sm font-medium text-[#14181F] dark:text-[#EDF1F7] rounded-md px-1.5 -mx-1.5 py-0.5 -my-0.5 transition-colors">
+            “{text}”
+          </p>
+        );
+      }
+      if (!activeWordRange) {
+        return (
+          <p className="text-sm font-medium text-[#1E3A8A] dark:text-[#DCEBFF] bg-[#EEF4FE] dark:bg-[#15253E] rounded-md px-1.5 -mx-1.5 py-0.5 -my-0.5 transition-colors">
+            “{text}”
+          </p>
+        );
+      }
+      const before = text.slice(0, activeWordRange.start);
+      const word = text.slice(activeWordRange.start, activeWordRange.end);
+      const after = text.slice(activeWordRange.end);
+      return (
+        <p className="text-sm font-medium text-[#14181F] dark:text-[#EDF1F7] bg-[#EEF4FE]/70 dark:bg-[#15253E]/70 rounded-md px-1.5 -mx-1.5 py-0.5 -my-0.5 transition-colors">
+          “{before}
+          <mark className="bg-[#BFDBFE] dark:bg-[#2563EB]/55 text-[#1E3A8A] dark:text-[#EFF6FF] rounded px-0.5 -mx-0.5 transition-colors">
+            {word}
+          </mark>
+          {after}”
+        </p>
+      );
+    },
+    [activeWordRange, speakingTarget]
   );
 
   const playCombinedListen = useCallback(
@@ -1027,9 +1095,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
 
                   <div className="pt-2.5 border-t border-[#F1F4F7] dark:border-[#1E2733] space-y-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm font-medium text-[#14181F] dark:text-[#EDF1F7]">
-                        “{activeEntry.exampleEn}”
-                      </p>
+                      {renderExampleText(activeEntry.exampleEn)}
                       <button
                         type="button"
                         onClick={() => playSpeech('example', activeEntry.exampleEn)}
@@ -1397,9 +1463,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
 
                   <div className="pt-3 border-t border-[#E8ECF0] dark:border-[#242F3D] space-y-1.5">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm font-medium text-[#14181F] dark:text-[#EDF1F7]">
-                        “{activeEntry.exampleEn}”
-                      </p>
+                      {renderExampleText(activeEntry.exampleEn)}
                       <button
                         type="button"
                         onClick={(e) => {
