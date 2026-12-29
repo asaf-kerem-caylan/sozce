@@ -1,4 +1,14 @@
-import { AppSettings, BackupPayload, CardProgress, DailyActivity, ThemeMode, VocabEntry } from '../types';
+import {
+  AppSettings,
+  BackupPayload,
+  CardProgress,
+  CustomList,
+  DailyActivity,
+  ListFolder,
+  SingleListExportPayload,
+  ThemeMode,
+  VocabEntry,
+} from '../types';
 
 const DB_NAME = 'sozce-local-db';
 const DB_VERSION = 1;
@@ -9,6 +19,8 @@ const KEYS = {
   customEntries: 'customEntries',
   activity: 'activity',
   settings: 'settings',
+  listFolders: 'listFolders',
+  customLists: 'customLists',
 } as const;
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -34,6 +46,8 @@ export interface PersistedState {
   customEntries: VocabEntry[];
   activity: Record<string, DailyActivity>;
   settings: AppSettings;
+  listFolders: ListFolder[];
+  customLists: CustomList[];
 }
 
 function openDatabase(): Promise<IDBDatabase | null> {
@@ -117,11 +131,13 @@ export async function loadPersistedState(): Promise<PersistedState> {
   const db = await openDatabase();
 
   if (db) {
-    const [progress, customEntries, activity, settings] = await Promise.all([
+    const [progress, customEntries, activity, settings, listFolders, customLists] = await Promise.all([
       idbGet<Record<string, CardProgress>>(db, KEYS.progress),
       idbGet<VocabEntry[]>(db, KEYS.customEntries),
       idbGet<Record<string, DailyActivity>>(db, KEYS.activity),
       idbGet<AppSettings>(db, KEYS.settings),
+      idbGet<ListFolder[]>(db, KEYS.listFolders),
+      idbGet<CustomList[]>(db, KEYS.customLists),
     ]);
     db.close();
     return {
@@ -129,6 +145,8 @@ export async function loadPersistedState(): Promise<PersistedState> {
       customEntries: customEntries ?? readLocalFallback(KEYS.customEntries, []),
       activity: activity ?? readLocalFallback(KEYS.activity, {}),
       settings: settings ? { ...defaultSettings, ...settings } : defaultSettings,
+      listFolders: Array.isArray(listFolders) ? listFolders : readLocalFallback(KEYS.listFolders, []),
+      customLists: Array.isArray(customLists) ? customLists : readLocalFallback(KEYS.customLists, []),
     };
   }
 
@@ -137,6 +155,8 @@ export async function loadPersistedState(): Promise<PersistedState> {
     customEntries: readLocalFallback(KEYS.customEntries, []),
     activity: readLocalFallback(KEYS.activity, {}),
     settings: readLocalFallback(KEYS.settings, defaultSettings),
+    listFolders: readLocalFallback(KEYS.listFolders, []),
+    customLists: readLocalFallback(KEYS.customLists, []),
   };
 }
 
@@ -160,12 +180,14 @@ export async function saveKey<K extends keyof PersistedState>(key: K, value: Per
 export function buildBackupPayload(state: PersistedState): BackupPayload {
   return {
     app: 'sozce',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     progress: state.progress,
     customEntries: state.customEntries,
     activity: state.activity,
     settings: state.settings,
+    listFolders: state.listFolders,
+    customLists: state.customLists,
   };
 }
 
@@ -205,12 +227,71 @@ export function exportEntriesToCsv(entries: VocabEntry[], progress: Record<strin
   return '\uFEFF' + [headers.map(escapeCsv).join(','), ...rows].join('\n');
 }
 
+function sanitizeFolders(raw: unknown): ListFolder[] {
+  if (!Array.isArray(raw)) return [];
+  const now = Date.now();
+  const seen = new Set<string>();
+  const out: ListFolder[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const f = item as Record<string, unknown>;
+    if (typeof f.id !== 'string' || !f.id.trim() || typeof f.name !== 'string' || !f.name.trim()) continue;
+    if (seen.has(f.id)) continue;
+    seen.add(f.id);
+    out.push({
+      id: f.id,
+      name: f.name.trim(),
+      parentId: typeof f.parentId === 'string' && f.parentId.trim() ? f.parentId : null,
+      createdAt: typeof f.createdAt === 'number' && Number.isFinite(f.createdAt) ? f.createdAt : now,
+      updatedAt: typeof f.updatedAt === 'number' && Number.isFinite(f.updatedAt) ? f.updatedAt : now,
+    });
+  }
+  // Drop dangling or self-referencing parentIds safely
+  const validIds = new Set(out.map((f) => f.id));
+  return out.map((f) => ({
+    ...f,
+    parentId: f.parentId && f.parentId !== f.id && validIds.has(f.parentId) ? f.parentId : null,
+  }));
+}
+
+function sanitizeCustomLists(raw: unknown, validFolderIds: Set<string>): CustomList[] {
+  if (!Array.isArray(raw)) return [];
+  const now = Date.now();
+  const seen = new Set<string>();
+  const out: CustomList[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const l = item as Record<string, unknown>;
+    if (typeof l.id !== 'string' || !l.id.trim() || typeof l.name !== 'string' || !l.name.trim()) continue;
+    if (seen.has(l.id)) continue;
+    seen.add(l.id);
+    const entryIds = Array.isArray(l.entryIds)
+      ? Array.from(new Set(l.entryIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)))
+      : [];
+    const folderId =
+      typeof l.folderId === 'string' && validFolderIds.has(l.folderId) ? l.folderId : null;
+    out.push({
+      id: l.id,
+      name: l.name.trim(),
+      folderId,
+      entryIds,
+      createdAt: typeof l.createdAt === 'number' && Number.isFinite(l.createdAt) ? l.createdAt : now,
+      updatedAt: typeof l.updatedAt === 'number' && Number.isFinite(l.updatedAt) ? l.updatedAt : now,
+    });
+  }
+  return out;
+}
+
 export function validateBackup(raw: unknown): BackupPayload | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
   if (obj.app !== 'sozce' || typeof obj.progress !== 'object' || !Array.isArray(obj.customEntries)) {
     return null;
   }
+  const listFolders = sanitizeFolders(obj.listFolders);
+  const validFolderIds = new Set(listFolders.map((f) => f.id));
+  const customLists = sanitizeCustomLists(obj.customLists, validFolderIds);
+
   return {
     app: 'sozce',
     version: typeof obj.version === 'number' ? obj.version : 1,
@@ -225,5 +306,82 @@ export function validateBackup(raw: unknown): BackupPayload | null {
       }
       return merged;
     })(),
+    listFolders,
+    customLists,
+  };
+}
+
+export function slugifyFilename(input: string): string {
+  const trMap: Record<string, string> = {
+    ç: 'c',
+    ğ: 'g',
+    ı: 'i',
+    ö: 'o',
+    ş: 's',
+    ü: 'u',
+    Ç: 'c',
+    Ğ: 'g',
+    İ: 'i',
+    Ö: 'o',
+    Ş: 's',
+    Ü: 'u',
+  };
+  const replaced = input.replace(/[çğıöşüÇĞİÖŞÜ]/g, (ch) => trMap[ch] || ch);
+  const slug = replaced
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  return slug || 'liste';
+}
+
+export function buildSingleListExportPayload(
+  list: CustomList,
+  entries: VocabEntry[]
+): SingleListExportPayload {
+  const entryMap = new Map<string, VocabEntry>();
+  for (const e of entries) entryMap.set(e.id, e);
+  const embeddedCustom: VocabEntry[] = [];
+  for (const id of list.entryIds) {
+    const e = entryMap.get(id);
+    if (e?.isCustom) embeddedCustom.push(e);
+  }
+  return {
+    app: 'sozce-list',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    name: list.name,
+    entryIds: [...list.entryIds],
+    customEntries: embeddedCustom,
+  };
+}
+
+export function validateSingleListImport(raw: unknown): SingleListExportPayload | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (obj.app !== 'sozce-list' || typeof obj.name !== 'string' || !obj.name.trim() || !Array.isArray(obj.entryIds)) {
+    return null;
+  }
+  const entryIds = Array.from(
+    new Set(obj.entryIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0))
+  );
+  const customEntries: VocabEntry[] = Array.isArray(obj.customEntries)
+    ? (obj.customEntries.filter(
+        (item) =>
+          item &&
+          typeof item === 'object' &&
+          typeof (item as Record<string, unknown>).id === 'string' &&
+          typeof (item as Record<string, unknown>).term === 'string' &&
+          typeof (item as Record<string, unknown>).trMeaning === 'string'
+      ) as VocabEntry[])
+    : [];
+
+  return {
+    app: 'sozce-list',
+    version: 1,
+    exportedAt: typeof obj.exportedAt === 'string' ? obj.exportedAt : new Date().toISOString(),
+    name: obj.name.trim(),
+    entryIds,
+    customEntries,
   };
 }

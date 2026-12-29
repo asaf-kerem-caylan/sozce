@@ -80,6 +80,23 @@ export interface AppSettings {
   meaningOnlyMode?: boolean;
 }
 
+export interface ListFolder {
+  id: string;
+  name: string;
+  parentId: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface CustomList {
+  id: string;
+  name: string;
+  folderId: string | null;
+  entryIds: string[];
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface BackupPayload {
   app: 'sozce';
   version: number;
@@ -88,4 +105,15 @@ export interface BackupPayload {
   customEntries: VocabEntry[];
   activity: Record<string, DailyActivity>;
   settings: AppSettings;
+  listFolders?: ListFolder[];
+  customLists?: CustomList[];
+}
+
+export interface SingleListExportPayload {
+  app: 'sozce-list';
+  version: 1;
+  exportedAt: string;
+  name: string;
+  entryIds: string[];
+  customEntries: VocabEntry[];
 }

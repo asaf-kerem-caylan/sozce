@@ -13,7 +13,9 @@ import {
   AppSettings,
   BackupPayload,
   CardProgress,
+  CustomList,
   DailyActivity,
+  ListFolder,
   VocabEntry,
 } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -24,6 +26,8 @@ interface ProgressViewProps {
   progress: Record<string, CardProgress>;
   activity: Record<string, DailyActivity>;
   settings: AppSettings;
+  listFolders: ListFolder[];
+  customLists: CustomList[];
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onImportBackup: (payload: BackupPayload, mode: 'merge' | 'replace') => void;
   onResetProgress: () => void;
@@ -35,6 +39,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
   progress,
   activity,
   settings,
+  listFolders,
+  customLists,
   onUpdateSettings,
   onImportBackup,
   onResetProgress,
@@ -66,14 +72,24 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
   const masteredTotal = entries.filter((e) => progress[e.id]?.status === 'mastered').length;
 
   const handleExportJson = () => {
-    const payload = buildBackupPayload({ progress, customEntries, activity, settings });
+    const payload = buildBackupPayload({
+      progress,
+      customEntries,
+      activity,
+      settings,
+      listFolders,
+      customLists,
+    });
     const dateStr = new Date().toISOString().slice(0, 10);
     triggerFileDownload(
       `sozce-yedek-${dateStr}.json`,
       JSON.stringify(payload, null, 2),
       'application/json'
     );
-    setFeedback({ kind: 'ok', text: 'Tüm ilerlemen ve kişisel kartların JSON olarak indirildi.' });
+    setFeedback({
+      kind: 'ok',
+      text: 'İlerlemen, kişisel kartların, klasörlerin ve özel listelerin JSON olarak indirildi.',
+    });
   };
 
   const handleExportCsv = () => {
@@ -649,7 +665,9 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             Yedekleme ve dışa aktarma
           </h3>
           <p className="text-xs text-[#526071] dark:text-[#94A3B8]">
-            Kişisel kart sayısı: <strong className="font-mono tabular-nums">{customEntries.length}</strong> ·
+            Kişisel kart: <strong className="font-mono tabular-nums">{customEntries.length}</strong> ·{' '}
+            Klasör: <strong className="font-mono tabular-nums">{listFolders.length}</strong> ·{' '}
+            Özel liste: <strong className="font-mono tabular-nums">{customLists.length}</strong> ·{' '}
             Farklı bir cihaza taşımak için JSON yedeğini dışa aktarabilir veya Anki/Excel için CSV indirebilirsin.
           </p>
 
@@ -692,8 +710,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
           {pendingBackup && (
             <div className="p-4 rounded-xl bg-[#F1F6FE] dark:bg-[#131F33] border border-[#C5DAFC] dark:border-[#243E69] space-y-3">
               <p className="text-xs text-[#14181F] dark:text-[#EDF1F7]">
-                Yedek doğrulandı: <strong className="font-mono">{pendingBackup.customEntries.length}</strong> kişisel kart ve{' '}
-                <strong className="font-mono">{Object.keys(pendingBackup.progress).length}</strong> kart ilerlemesi bulundu. Nasıl içe aktarılsın?
+                Yedek doğrulandı: <strong className="font-mono">{pendingBackup.customEntries.length}</strong> kişisel kart,{' '}
+                <strong className="font-mono">{Object.keys(pendingBackup.progress).length}</strong> kart ilerlemesi,{' '}
+                <strong className="font-mono">{pendingBackup.listFolders?.length || 0}</strong> klasör ve{' '}
+                <strong className="font-mono">{pendingBackup.customLists?.length || 0}</strong> özel liste bulundu. Nasıl içe aktarılsın?
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <button

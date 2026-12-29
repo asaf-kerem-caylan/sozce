@@ -6,6 +6,7 @@ import {
   BookOpen,
   CheckCircle2,
   Layers2,
+  ListPlus,
   Pause,
   Play,
   Repeat2,
@@ -37,6 +38,7 @@ interface HomeRandomViewProps {
   onSetBucket: (entryId: string, bucket: CardBucket | null) => void;
   onToggleFavorite: (entryId: string) => void;
   onOpenLists: (tab: CardBucket) => void;
+  onOpenAddToList: (entryId: string) => void;
 }
 
 const BUCKET_META: Record<
@@ -58,6 +60,7 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
   onSetBucket,
   onToggleFavorite,
   onOpenLists,
+  onOpenAddToList,
 }) => {
   const activeViewMode: 'flip' | 'combined' | 'simple' = settings.meaningOnlyMode
     ? 'simple'
@@ -983,6 +986,18 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
+                        onOpenAddToList(activeEntry.id);
+                      }}
+                      aria-label={`${activeEntry.term} özel listeye ekle`}
+                      title="Özel listeye ekle"
+                      className="min-h-[26px] min-w-[26px] flex items-center justify-center rounded-md text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] hover:text-[#357ABD] dark:hover:text-[#85B4FB] transition-colors shrink-0 cursor-pointer"
+                    >
+                      <ListPlus className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
                         onToggleFavorite(activeEntry.id);
                       }}
                       aria-pressed={Boolean(progress[activeEntry.id]?.favorite)}
@@ -1167,6 +1182,18 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
+                        onOpenAddToList(activeEntry.id);
+                      }}
+                      aria-label={`${activeEntry.term} özel listeye ekle`}
+                      title="Özel listeye ekle"
+                      className="min-h-[26px] min-w-[26px] flex items-center justify-center rounded-md text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] hover:text-[#357ABD] dark:hover:text-[#85B4FB] transition-colors shrink-0 cursor-pointer"
+                    >
+                      <ListPlus className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
                         onToggleFavorite(activeEntry.id);
                       }}
                       aria-pressed={Boolean(progress[activeEntry.id]?.favorite)}
@@ -1267,6 +1294,18 @@ export const HomeRandomView: React.FC<HomeRandomViewProps> = ({
                       className={`min-h-[26px] min-w-[26px] flex items-center justify-center rounded-md transition-colors shrink-0 cursor-pointer ${viewToggleMeta.className}`}
                     >
                       <viewToggleMeta.Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenAddToList(activeEntry.id);
+                      }}
+                      aria-label={`${activeEntry.term} özel listeye ekle`}
+                      title="Özel listeye ekle"
+                      className="min-h-[26px] min-w-[26px] flex items-center justify-center rounded-md text-[#64748B] dark:text-[#8E9CAD] hover:bg-[#F1F4F7] dark:hover:bg-[#222C38] hover:text-[#357ABD] dark:hover:text-[#85B4FB] transition-colors shrink-0 cursor-pointer"
+                    >
+                      <ListPlus className="w-4 h-4" aria-hidden="true" />
                     </button>
                     <button
                       type="button"

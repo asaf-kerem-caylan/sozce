@@ -7,6 +7,7 @@ import {
   Eye,
   Folder,
   FolderOpen,
+  ListPlus,
   Search,
   Trash2,
   Volume2,
@@ -40,6 +41,7 @@ interface LibraryViewProps {
   onSetBucket?: (id: string, bucket: CardBucket | null) => void;
   onMarkStatus: (id: string, status: 'mastered' | 'new') => void;
   onDeleteEntry: (id: string) => void;
+  onOpenAddToList: (id: string) => void;
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -76,6 +78,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onSetBucket,
   onMarkStatus: _onMarkStatus,
   onDeleteEntry,
+  onOpenAddToList,
 }) => {
   const [query, setQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState<CEFRLevel | 'all'>('all');
@@ -329,6 +332,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               }
             >
               <Eye className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenAddToList(entry.id)}
+              className="min-h-[34px] min-w-[30px] sm:min-w-[34px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:text-[#357ABD] dark:hover:text-[#85B4FB] hover:bg-[#EEF2F6] dark:hover:bg-[#253040] transition-colors cursor-pointer"
+              aria-label={`${entry.term} özel listeye ekle`}
+              title="Özel listeye ekle"
+            >
+              <ListPlus className="w-4 h-4" />
             </button>
             <button
               type="button"

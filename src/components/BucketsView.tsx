@@ -4,6 +4,9 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  FolderTree,
+  ListChecks,
+  ListPlus,
   RotateCw,
   Search,
   Trash2,
@@ -12,7 +15,18 @@ import {
 } from 'lucide-react';
 import { CEFR_LEVELS, ENTRY_TYPE_LABELS, normalizeText } from '../data/curriculum';
 import { speakEnglish } from '../lib/speech';
-import { AppSettings, CardBucket, CardProgress, CEFRLevel, VocabEntry } from '../types';
+import {
+  AppSettings,
+  CardBucket,
+  CardProgress,
+  CEFRLevel,
+  CustomList,
+  ListFolder,
+  ReviewRating,
+  SingleListExportPayload,
+  VocabEntry,
+} from '../types';
+import { CustomListsView } from './CustomListsView';
 import { PageSizeSelect, PaginationBar, usePageSize } from './PaginationBar';
 
 interface BucketsViewProps {
@@ -20,10 +34,33 @@ interface BucketsViewProps {
   progress: Record<string, CardProgress>;
   settings: AppSettings;
   activeTab: CardBucket;
+  activeSection: 'buckets' | 'custom';
+  onChangeSection: (section: 'buckets' | 'custom') => void;
   onChangeTab: (tab: CardBucket) => void;
   onSetBucket: (entryId: string, bucket: CardBucket | null) => void;
   onClearBucket: (bucket: CardBucket) => void;
   onGoHome: () => void;
+  folders: ListFolder[];
+  lists: CustomList[];
+  onUpdateSettings: (patch: Partial<AppSettings>) => void;
+  onToggleFavorite: (entryId: string) => void;
+  onCreateFolder: (name: string, parentId: string | null) => string;
+  onRenameFolder: (folderId: string, name: string) => void;
+  onMoveFolder: (folderId: string, targetParentId: string | null) => void;
+  onDeleteFolder: (folderId: string, mode: 'move_to_root' | 'delete_all') => void;
+  onCreateList: (name: string, folderId: string | null) => string;
+  onRenameList: (listId: string, name: string) => void;
+  onMoveList: (listId: string, targetFolderId: string | null) => void;
+  onDeleteList: (listId: string) => void;
+  onToggleEntryInList: (listId: string, entryId: string) => void;
+  onRemoveEntryFromList: (listId: string, entryId: string) => void;
+  onReorderListEntries: (listId: string, nextEntryIds: string[]) => void;
+  onImportSingleList: (
+    payload: SingleListExportPayload,
+    folderId: string | null
+  ) => { listId: string; cardCount: number; addedCustomCount: number };
+  onRateCard: (entryId: string, rating: ReviewRating) => void;
+  onOpenAddToList: (entryId: string) => void;
 }
 
 const TABS: {
@@ -57,10 +94,30 @@ export const BucketsView: React.FC<BucketsViewProps> = ({
   progress,
   settings,
   activeTab,
+  activeSection,
+  onChangeSection,
   onChangeTab,
   onSetBucket,
   onClearBucket,
   onGoHome,
+  folders,
+  lists,
+  onUpdateSettings,
+  onToggleFavorite,
+  onCreateFolder,
+  onRenameFolder,
+  onMoveFolder,
+  onDeleteFolder,
+  onCreateList,
+  onRenameList,
+  onMoveList,
+  onDeleteList,
+  onToggleEntryInList,
+  onRemoveEntryFromList,
+  onReorderListEntries,
+  onImportSingleList,
+  onRateCard,
+  onOpenAddToList,
 }) => {
   const [query, setQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState<CEFRLevel | 'all'>('all');
@@ -113,18 +170,20 @@ export const BucketsView: React.FC<BucketsViewProps> = ({
   const activeMeta = TABS.find((t) => t.id === activeTab) || TABS[0];
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-5 animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl sm:text-3xl font-semibold text-[#14181F] dark:text-[#EDF1F7]">
             Listelerim
           </h1>
           <p className="text-xs text-[#526071] dark:text-[#94A3B8] mt-1">
-            Bu listelerdeki kartlar rastgele akışta tekrar görünmez. Listeden çıkarırsan rastgeleye geri döner.
+            {activeSection === 'buckets'
+              ? 'Bu listelerdeki kartlar rastgele akışta tekrar görünmez. Listeden çıkarırsan rastgeleye geri döner.'
+              : 'Kendi klasör ağacını ve kelime listelerini oluştur, düzenle ve slayt gösterisi ile çalış.'}
           </p>
         </div>
 
-        {tabEntries.length > 0 && (
+        {activeSection === 'buckets' && tabEntries.length > 0 && (
           confirmClear ? (
             <div className="inline-flex items-center gap-2 self-start sm:self-auto">
               <button
@@ -158,6 +217,64 @@ export const BucketsView: React.FC<BucketsViewProps> = ({
         )}
       </div>
 
+      {/* Top Section Switcher */}
+      <div className="inline-grid grid-cols-2 w-full sm:w-auto gap-1 p-1 rounded-xl bg-[#EBEEF2] dark:bg-[#19212C]">
+        <button
+          type="button"
+          onClick={() => onChangeSection('buckets')}
+          className={`inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+            activeSection === 'buckets'
+              ? 'bg-white dark:bg-[#273241] text-[#14181F] dark:text-[#EDF1F7] shadow-sm'
+              : 'text-[#526071] dark:text-[#94A3B8] hover:text-[#14181F] dark:hover:text-[#EDF1F7]'
+          }`}
+        >
+          <ListChecks className="w-3.5 h-3.5 shrink-0" />
+          <span>Durum Listeleri</span>
+          <span className="font-mono text-[11px] tabular-nums opacity-75">
+            {counts.to_study + counts.to_review + counts.known}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onChangeSection('custom')}
+          className={`inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+            activeSection === 'custom'
+              ? 'bg-white dark:bg-[#273241] text-[#14181F] dark:text-[#EDF1F7] shadow-sm'
+              : 'text-[#526071] dark:text-[#94A3B8] hover:text-[#14181F] dark:hover:text-[#EDF1F7]'
+          }`}
+        >
+          <FolderTree className="w-3.5 h-3.5 shrink-0" />
+          <span>Özel Listelerim</span>
+          <span className="font-mono text-[11px] tabular-nums opacity-75">{lists.length}</span>
+        </button>
+      </div>
+
+      {activeSection === 'custom' ? (
+        <CustomListsView
+          entries={entries}
+          progress={progress}
+          settings={settings}
+          folders={folders}
+          lists={lists}
+          onUpdateSettings={onUpdateSettings}
+          onToggleFavorite={onToggleFavorite}
+          onCreateFolder={onCreateFolder}
+          onRenameFolder={onRenameFolder}
+          onMoveFolder={onMoveFolder}
+          onDeleteFolder={onDeleteFolder}
+          onCreateList={onCreateList}
+          onRenameList={onRenameList}
+          onMoveList={onMoveList}
+          onDeleteList={onDeleteList}
+          onToggleEntryInList={onToggleEntryInList}
+          onRemoveEntryFromList={onRemoveEntryFromList}
+          onReorderListEntries={onReorderListEntries}
+          onImportSingleList={onImportSingleList}
+          onRateCard={onRateCard}
+          onOpenAddToList={onOpenAddToList}
+        />
+      ) : (
+        <>
       {/* 3 Bucket Tabs */}
       <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#EBEEF2] dark:bg-[#19212C]">
         {TABS.map(({ id, label, Icon }) => {
@@ -376,6 +493,14 @@ export const BucketsView: React.FC<BucketsViewProps> = ({
                       ))}
                       <button
                         type="button"
+                        onClick={() => onOpenAddToList(entry.id)}
+                        className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg border border-[#D4DBE3] dark:border-[#2C3947] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7] hover:border-[#4F8FF7] cursor-pointer"
+                      >
+                        <ListPlus className="w-3.5 h-3.5" />
+                        Özel listeye ekle
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => onSetBucket(entry.id, null)}
                         className="min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E5B8B8] dark:border-[#5C2B2B] text-[#991B1B] dark:text-[#FCA5A5] hover:bg-[#FEF2F2] dark:hover:bg-[#2A1414] cursor-pointer"
                       >
@@ -397,6 +522,8 @@ export const BucketsView: React.FC<BucketsViewProps> = ({
             scrollTargetRef={listTopRef}
           />
         </div>
+      )}
+        </>
       )}
     </div>
   );

@@ -8,6 +8,11 @@ interface QuizViewProps {
   entries: VocabEntry[];
   settings: AppSettings;
   onRateCard: (entryId: string, rating: ReviewRating) => void;
+  distractorPool?: VocabEntry[];
+  hideFilters?: boolean;
+  title?: string;
+  subtitle?: string;
+  onClose?: () => void;
 }
 
 interface Question {
@@ -32,10 +37,20 @@ const QUIZ_MODES: { id: QuizMode; label: string; desc: string }[] = [
   { id: 'match', label: 'Eşleştirme', desc: '6 İngilizce–Türkçe çifti eşleştir' },
 ];
 
-export const QuizView: React.FC<QuizViewProps> = ({ entries, settings, onRateCard }) => {
+export const QuizView: React.FC<QuizViewProps> = ({
+  entries,
+  settings,
+  onRateCard,
+  distractorPool,
+  hideFilters = false,
+  title,
+  subtitle,
+  onClose,
+}) => {
   const [mode, setMode] = useState<QuizMode>('mcq-en-tr');
   const [levelFilter, setLevelFilter] = useState<CEFRLevel | 'all'>('all');
   const [typeFilter, setTypeFilter] = useState<EntryType | 'all'>('all');
+  const [questionLimit, setQuestionLimit] = useState<number | 'all'>(hideFilters ? 'all' : 8);
   const [roundSeed, setRoundSeed] = useState(0);
   const [started, setStarted] = useState(false);
 
@@ -53,13 +68,24 @@ export const QuizView: React.FC<QuizViewProps> = ({ entries, settings, onRateCar
   const [matchMoves, setMatchMoves] = useState(0);
 
   const pool = useMemo(() => {
+    if (hideFilters) return entries;
     const base = entries.filter((e) => {
       if (levelFilter !== 'all' && e.level !== levelFilter) return false;
       if (typeFilter !== 'all' && e.type !== typeFilter) return false;
       return true;
     });
     return base.length >= 4 ? base : entries;
-  }, [entries, levelFilter, typeFilter]);
+  }, [entries, hideFilters, levelFilter, typeFilter]);
+
+  const optionSource = useMemo(
+    () => (distractorPool && distractorPool.length >= 4 ? distractorPool : entries),
+    [distractorPool, entries]
+  );
+
+  const clozeEligibleCount = useMemo(
+    () => pool.filter((e) => buildClozeSentence(e) !== null).length,
+    [pool]
+  );
 
   const questions: Question[] = useMemo(() => {
     if (mode === 'match') return [];
@@ -67,19 +93,47 @@ export const QuizView: React.FC<QuizViewProps> = ({ entries, settings, onRateCar
       mode === 'cloze'
         ? pool.filter((e) => buildClozeSentence(e) !== null)
         : pool;
-    const activePool = candidatePool.length >= 4 ? candidatePool : entries.filter((e) => buildClozeSentence(e) !== null);
-    const chosen = shuffle(activePool).slice(0, Math.min(8, activePool.length));
+    const activePool = hideFilters
+      ? candidatePool
+      : candidatePool.length >= 4
+      ? candidatePool
+      : entries.filter((e) => buildClozeSentence(e) !== null);
+    if (activePool.length === 0) return [];
+    const limit = questionLimit === 'all' ? activePool.length : Math.min(questionLimit, activePool.length);
+    const chosen = shuffle(activePool).slice(0, limit);
 
     return chosen.map((entry) => {
-      const distractors = shuffle(
-        entries.filter((other) => other.id !== entry.id && other.type === entry.type)
-      ).slice(0, 3);
+      // Prefer distractors from the list first when list has enough items, then fall back to full corpus
+      const fromList = hideFilters ? shuffle(entries.filter((o) => o.id !== entry.id)) : [];
+      const distractors: VocabEntry[] = [];
+      for (const candidate of fromList) {
+        if (distractors.length >= 3) break;
+        distractors.push(candidate);
+      }
       if (distractors.length < 3) {
-        const extra = shuffle(entries.filter((o) => o.id !== entry.id && !distractors.some((d) => d.id === o.id))).slice(
-          0,
-          3 - distractors.length
+        const sameType = shuffle(
+          optionSource.filter(
+            (other) =>
+              other.id !== entry.id &&
+              other.type === entry.type &&
+              !distractors.some((d) => d.id === other.id)
+          )
         );
-        distractors.push(...extra);
+        for (const candidate of sameType) {
+          if (distractors.length >= 3) break;
+          distractors.push(candidate);
+        }
+      }
+      if (distractors.length < 3) {
+        const extra = shuffle(
+          optionSource.filter(
+            (o) => o.id !== entry.id && !distractors.some((d) => d.id === o.id)
+          )
+        );
+        for (const candidate of extra) {
+          if (distractors.length >= 3) break;
+          distractors.push(candidate);
+        }
       }
       return {
         entry,
@@ -88,7 +142,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ entries, settings, onRateCar
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pool, mode, roundSeed, entries]);
+  }, [pool, mode, roundSeed, entries, optionSource, hideFilters, questionLimit]);
 
   const matchSet = useMemo(() => {
     if (mode !== 'match') return { en: [] as VocabEntry[], tr: [] as VocabEntry[] };
@@ -175,82 +229,147 @@ export const QuizView: React.FC<QuizViewProps> = ({ entries, settings, onRateCar
 
   // Setup screen
   if (!started) {
+    const canStartMode =
+      mode === 'cloze'
+        ? clozeEligibleCount > 0
+        : mode === 'match'
+        ? pool.length >= 2
+        : pool.length >= 1;
+
     return (
-      <div className="space-y-8 animate-fade-in">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold text-[#14181F] dark:text-[#EDF1F7]">
-            Alıştırma ve quiz
-          </h1>
-          <p className="text-sm text-[#526071] dark:text-[#94A3B8] mt-1">
-            Farklı alıştırma türleriyle kelime, deyim ve eşdizim bilgini çevrimdışı test et.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {QUIZ_MODES.map((qm) => (
-            <button
-              key={qm.id}
-              type="button"
-              onClick={() => setMode(qm.id)}
-              className={`text-left p-5 rounded-xl border transition-colors cursor-pointer ${
-                mode === qm.id
-                  ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#F1F6FE] dark:bg-[#14233B]'
-                  : 'border-[#E4E7EC] dark:border-[#242F3D] bg-white dark:bg-[#161D26] hover:border-[#B9C5D1] dark:hover:border-[#364454]'
-              }`}
-            >
-              <p className="text-base font-semibold text-[#14181F] dark:text-[#EDF1F7]">{qm.label}</p>
-              <p className="text-xs text-[#526071] dark:text-[#94A3B8] mt-1">{qm.desc}</p>
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 pt-2">
-          <div className="flex items-center gap-1 p-1 rounded-lg bg-[#EBEEF2] dark:bg-[#19212C] overflow-x-auto no-scrollbar max-w-full">
+      <div className="space-y-6 animate-fade-in">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-semibold text-[#14181F] dark:text-[#EDF1F7]">
+              {title || 'Alıştırma ve quiz'}
+            </h1>
+            <p className="text-sm text-[#526071] dark:text-[#94A3B8] mt-1">
+              {subtitle || 'Farklı alıştırma türleriyle kelime, deyim ve eşdizim bilgini çevrimdışı test et.'}
+            </p>
+          </div>
+          {onClose && (
             <button
               type="button"
-              onClick={() => setLevelFilter('all')}
-              className={`min-h-[34px] px-3 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
-                levelFilter === 'all'
-                  ? 'bg-white dark:bg-[#273241] text-[#14181F] dark:text-[#EDF1F7] shadow-sm'
-                  : 'text-[#526071] dark:text-[#94A3B8]'
-              }`}
+              onClick={onClose}
+              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:bg-[#EEF2F6] dark:hover:bg-[#1E2733] cursor-pointer shrink-0"
+              aria-label="Quizi kapat"
             >
-              Tümü
+              <X className="w-5 h-5" />
             </button>
-            {CEFR_LEVELS.map((l) => (
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {QUIZ_MODES.map((qm) => {
+            const disabled =
+              (qm.id === 'cloze' && hideFilters && clozeEligibleCount === 0) ||
+              (qm.id === 'match' && pool.length < 2);
+            return (
               <button
-                key={l}
+                key={qm.id}
                 type="button"
-                onClick={() => setLevelFilter(l)}
-                className={`min-h-[34px] px-3 font-mono text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
-                  levelFilter === l
-                    ? 'bg-white dark:bg-[#273241] text-[#14181F] dark:text-[#EDF1F7] shadow-sm'
-                    : 'text-[#526071] dark:text-[#94A3B8]'
+                disabled={disabled}
+                onClick={() => setMode(qm.id)}
+                className={`text-left p-5 rounded-xl border transition-colors ${
+                  disabled
+                    ? 'opacity-45 cursor-not-allowed border-[#E4E7EC] dark:border-[#242F3D] bg-white dark:bg-[#161D26]'
+                    : mode === qm.id
+                    ? 'border-[#4F8FF7] dark:border-[#74A8FA] bg-[#F1F6FE] dark:bg-[#14233B] cursor-pointer'
+                    : 'border-[#E4E7EC] dark:border-[#242F3D] bg-white dark:bg-[#161D26] hover:border-[#B9C5D1] dark:hover:border-[#364454] cursor-pointer'
                 }`}
               >
-                {l}
+                <p className="text-base font-semibold text-[#14181F] dark:text-[#EDF1F7]">{qm.label}</p>
+                <p className="text-xs text-[#526071] dark:text-[#94A3B8] mt-1">
+                  {qm.id === 'cloze' && hideFilters
+                    ? clozeEligibleCount > 0
+                      ? `${clozeEligibleCount} uygun örnek cümle`
+                      : 'Bu listede uygun örnek cümle yok'
+                    : qm.id === 'match' && pool.length < 2
+                    ? 'En az 2 kart gerekli'
+                    : qm.desc}
+                </p>
               </button>
-            ))}
-          </div>
+            );
+          })}
+        </div>
 
-          <select
-            aria-label="Quiz içerik türü"
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as EntryType | 'all')}
-            className="min-h-[42px] px-3 py-1.5 text-xs font-medium rounded-lg border border-[#D4DBE3] dark:border-[#2A3644] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7]"
-          >
-            <option value="all">Tüm türler</option>
-            {ENTRY_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {ENTRY_TYPE_LABELS[t]}
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          {!hideFilters ? (
+            <>
+              <div className="flex items-center gap-1 p-1 rounded-lg bg-[#EBEEF2] dark:bg-[#19212C] overflow-x-auto no-scrollbar max-w-full">
+                <button
+                  type="button"
+                  onClick={() => setLevelFilter('all')}
+                  className={`min-h-[34px] px-3 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
+                    levelFilter === 'all'
+                      ? 'bg-white dark:bg-[#273241] text-[#14181F] dark:text-[#EDF1F7] shadow-sm'
+                      : 'text-[#526071] dark:text-[#94A3B8]'
+                  }`}
+                >
+                  Tümü
+                </button>
+                {CEFR_LEVELS.map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    onClick={() => setLevelFilter(l)}
+                    className={`min-h-[34px] px-3 font-mono text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
+                      levelFilter === l
+                        ? 'bg-white dark:bg-[#273241] text-[#14181F] dark:text-[#EDF1F7] shadow-sm'
+                        : 'text-[#526071] dark:text-[#94A3B8]'
+                    }`}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+
+              <select
+                aria-label="Quiz içerik türü"
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value as EntryType | 'all')}
+                className="min-h-[42px] px-3 py-1.5 text-xs font-medium rounded-lg border border-[#D4DBE3] dark:border-[#2A3644] bg-white dark:bg-[#161D26] text-[#14181F] dark:text-[#EDF1F7]"
+              >
+                <option value="all">Tüm türler</option>
+                {ENTRY_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {ENTRY_TYPE_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : (
+            mode !== 'match' && (
+              <div className="flex items-center gap-1 p-1 rounded-lg bg-[#EBEEF2] dark:bg-[#19212C]">
+                {(
+                  [
+                    { id: 8 as const, label: '8 soru' },
+                    { id: 15 as const, label: '15 soru' },
+                    { id: 'all' as const, label: `Tümü (${mode === 'cloze' ? clozeEligibleCount : pool.length})` },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={String(opt.id)}
+                    type="button"
+                    onClick={() => setQuestionLimit(opt.id)}
+                    className={`min-h-[34px] px-3 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
+                      questionLimit === opt.id
+                        ? 'bg-white dark:bg-[#273241] text-[#14181F] dark:text-[#EDF1F7] shadow-sm'
+                        : 'text-[#526071] dark:text-[#94A3B8]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )
+          )}
 
           <button
             type="button"
+            disabled={!canStartMode}
             onClick={() => resetRun()}
-            className="inline-flex items-center gap-2 min-h-[44px] px-6 py-2.5 rounded-lg bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] dark:bg-[#4F8FF7] dark:hover:bg-[#649FF9] transition-colors cursor-pointer sm:ml-auto"
+            className="inline-flex items-center gap-2 min-h-[44px] px-6 py-2.5 rounded-lg bg-[#4F8FF7] text-white text-sm font-semibold hover:bg-[#3674DE] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer sm:ml-auto"
           >
             Başla
             <ArrowRight className="w-4 h-4" />

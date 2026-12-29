@@ -10,7 +10,13 @@ import {
   Sun,
 } from 'lucide-react';
 import { BUILT_IN_ENTRIES, CEFR_LEVELS, ENTRY_TYPES } from './data/curriculum';
-import { createInitialProgress } from './lib/srs';
+import { calculateNextReview, createInitialProgress, getTodayKey } from './lib/srs';
+import {
+  getSubtreeFolderIds,
+  makeLocalId,
+  normalizeFolderHierarchy,
+  wouldCreateFolderCycle,
+} from './lib/customLists';
 import { DEFAULT_SETTINGS, loadPersistedState, saveKey } from './lib/storage';
 import {
   AppSettings,
@@ -19,10 +25,15 @@ import {
   CardBucket,
   CardProgress,
   CEFRLevel,
+  CustomList,
   DailyActivity,
   EntryType,
+  ListFolder,
+  ReviewRating,
+  SingleListExportPayload,
   VocabEntry,
 } from './types';
+import { AddToListModal } from './components/AddToListModal';
 import { BucketsView } from './components/BucketsView';
 import { FavoritesView } from './components/FavoritesView';
 import { HomeRandomView } from './components/HomeRandomView';
@@ -46,11 +57,15 @@ export default function App() {
   const [hydrated, setHydrated] = useState(false);
   const [view, setView] = useState<AppView>('home');
   const [listTab, setListTab] = useState<CardBucket>('to_study');
+  const [listSection, setListSection] = useState<'buckets' | 'custom'>('buckets');
+  const [addToListEntryId, setAddToListEntryId] = useState<string | null>(null);
 
   const [progress, setProgress] = useState<Record<string, CardProgress>>({});
   const [customEntries, setCustomEntries] = useState<VocabEntry[]>([]);
   const [activity, setActivity] = useState<Record<string, DailyActivity>>({});
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [listFolders, setListFolders] = useState<ListFolder[]>([]);
+  const [customLists, setCustomLists] = useState<CustomList[]>([]);
 
   // Load persisted data from IndexedDB / localStorage
   useEffect(() => {
@@ -61,6 +76,9 @@ export default function App() {
       setCustomEntries(state.customEntries);
       setActivity(state.activity);
       setSettings(state.settings);
+      const normalized = normalizeFolderHierarchy(state.listFolders, state.customLists);
+      setListFolders(normalized.folders);
+      setCustomLists(normalized.lists);
       setHydrated(true);
     });
     return () => {
@@ -98,6 +116,13 @@ export default function App() {
   const allEntries = useMemo(() => {
     return [...customEntries, ...BUILT_IN_ENTRIES];
   }, [customEntries]);
+
+  const validEntryIds = useMemo(() => new Set(allEntries.map((e) => e.id)), [allEntries]);
+
+  const addToListEntry = useMemo(
+    () => (addToListEntryId ? allEntries.find((e) => e.id === addToListEntryId) || null : null),
+    [addToListEntryId, allEntries]
+  );
 
   const selectedLevels = useMemo<CEFRLevel[]>(() => {
     const lvls = settings.randomLevels;
@@ -257,19 +282,300 @@ export default function App() {
       saveKey('progress', next);
       return next;
     });
+    setCustomLists((prev) => {
+      let changed = false;
+      const now = Date.now();
+      const next = prev.map((l) => {
+        if (!l.entryIds.includes(id)) return l;
+        changed = true;
+        return { ...l, entryIds: l.entryIds.filter((eid) => eid !== id), updatedAt: now };
+      });
+      if (changed) saveKey('customLists', next);
+      return changed ? next : prev;
+    });
+  }, []);
+
+  // Custom Folder & List Handlers
+  const handleCreateFolder = useCallback((name: string, parentId: string | null): string => {
+    const now = Date.now();
+    const id = makeLocalId('fld');
+    const folder: ListFolder = { id, name: name.trim(), parentId, createdAt: now, updatedAt: now };
+    setListFolders((prev) => {
+      const next = [...prev, folder];
+      saveKey('listFolders', next);
+      return next;
+    });
+    return id;
+  }, []);
+
+  const handleRenameFolder = useCallback((folderId: string, name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const now = Date.now();
+    setListFolders((prev) => {
+      const next = prev.map((f) => (f.id === folderId ? { ...f, name: trimmed, updatedAt: now } : f));
+      saveKey('listFolders', next);
+      return next;
+    });
+  }, []);
+
+  const handleMoveFolder = useCallback((folderId: string, targetParentId: string | null) => {
+    const now = Date.now();
+    setListFolders((prev) => {
+      if (wouldCreateFolderCycle(prev, folderId, targetParentId)) return prev;
+      const next = prev.map((f) =>
+        f.id === folderId ? { ...f, parentId: targetParentId, updatedAt: now } : f
+      );
+      saveKey('listFolders', next);
+      return next;
+    });
+  }, []);
+
+  const handleDeleteFolder = useCallback(
+    (folderId: string, mode: 'move_to_root' | 'delete_all') => {
+      const now = Date.now();
+      const subtreeIds = getSubtreeFolderIds(listFolders, folderId);
+
+      if (mode === 'move_to_root') {
+        setListFolders((prev) => {
+          const next = prev
+            .filter((f) => f.id !== folderId)
+            .map((f) => (f.parentId === folderId ? { ...f, parentId: null, updatedAt: now } : f));
+          saveKey('listFolders', next);
+          return next;
+        });
+        setCustomLists((prev) => {
+          const next = prev.map((l) =>
+            l.folderId === folderId ? { ...l, folderId: null, updatedAt: now } : l
+          );
+          saveKey('customLists', next);
+          return next;
+        });
+      } else {
+        setListFolders((prev) => {
+          const next = prev.filter((f) => !subtreeIds.has(f.id));
+          saveKey('listFolders', next);
+          return next;
+        });
+        setCustomLists((prev) => {
+          const next = prev.filter((l) => !l.folderId || !subtreeIds.has(l.folderId));
+          saveKey('customLists', next);
+          return next;
+        });
+      }
+    },
+    [listFolders]
+  );
+
+  const handleCreateList = useCallback((name: string, folderId: string | null): string => {
+    const now = Date.now();
+    const id = makeLocalId('lst');
+    const list: CustomList = {
+      id,
+      name: name.trim(),
+      folderId,
+      entryIds: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    setCustomLists((prev) => {
+      const next = [...prev, list];
+      saveKey('customLists', next);
+      return next;
+    });
+    return id;
+  }, []);
+
+  const handleCreateListAndAdd = useCallback(
+    (name: string, folderId: string | null, entryId: string) => {
+      const now = Date.now();
+      const list: CustomList = {
+        id: makeLocalId('lst'),
+        name: name.trim(),
+        folderId,
+        entryIds: [entryId],
+        createdAt: now,
+        updatedAt: now,
+      };
+      setCustomLists((prev) => {
+        const next = [...prev, list];
+        saveKey('customLists', next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleRenameList = useCallback((listId: string, name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const now = Date.now();
+    setCustomLists((prev) => {
+      const next = prev.map((l) => (l.id === listId ? { ...l, name: trimmed, updatedAt: now } : l));
+      saveKey('customLists', next);
+      return next;
+    });
+  }, []);
+
+  const handleMoveList = useCallback((listId: string, targetFolderId: string | null) => {
+    const now = Date.now();
+    setCustomLists((prev) => {
+      const next = prev.map((l) =>
+        l.id === listId ? { ...l, folderId: targetFolderId, updatedAt: now } : l
+      );
+      saveKey('customLists', next);
+      return next;
+    });
+  }, []);
+
+  const handleDeleteList = useCallback((listId: string) => {
+    setCustomLists((prev) => {
+      const next = prev.filter((l) => l.id !== listId);
+      saveKey('customLists', next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleEntryInList = useCallback((listId: string, entryId: string) => {
+    const now = Date.now();
+    setCustomLists((prev) => {
+      const next = prev.map((l) => {
+        if (l.id !== listId) return l;
+        const exists = l.entryIds.includes(entryId);
+        return {
+          ...l,
+          entryIds: exists ? l.entryIds.filter((id) => id !== entryId) : [...l.entryIds, entryId],
+          updatedAt: now,
+        };
+      });
+      saveKey('customLists', next);
+      return next;
+    });
+  }, []);
+
+  const handleRemoveEntryFromList = useCallback((listId: string, entryId: string) => {
+    const now = Date.now();
+    setCustomLists((prev) => {
+      const next = prev.map((l) => {
+        if (l.id !== listId || !l.entryIds.includes(entryId)) return l;
+        return {
+          ...l,
+          entryIds: l.entryIds.filter((id) => id !== entryId),
+          updatedAt: now,
+        };
+      });
+      saveKey('customLists', next);
+      return next;
+    });
+  }, []);
+
+  const handleReorderListEntries = useCallback((listId: string, nextEntryIds: string[]) => {
+    const now = Date.now();
+    setCustomLists((prev) => {
+      const next = prev.map((l) => {
+        if (l.id !== listId) return l;
+        return {
+          ...l,
+          entryIds: Array.from(new Set(nextEntryIds)),
+          updatedAt: now,
+        };
+      });
+      saveKey('customLists', next);
+      return next;
+    });
+  }, []);
+
+  const handleImportSingleList = useCallback(
+    (payload: SingleListExportPayload, folderId: string | null): { listId: string; cardCount: number; addedCustomCount: number } => {
+      const now = Date.now();
+      let addedCustomCount = 0;
+
+      const existingCustomIds = new Set(customEntries.map((e) => e.id));
+      const newCustoms: VocabEntry[] = [];
+      for (const item of payload.customEntries) {
+        if (!existingCustomIds.has(item.id)) {
+          newCustoms.push({ ...item, isCustom: true });
+          existingCustomIds.add(item.id);
+        }
+      }
+      if (newCustoms.length > 0) {
+        addedCustomCount = newCustoms.length;
+        setCustomEntries((prev) => {
+          const next = [...newCustoms, ...prev];
+          saveKey('customEntries', next);
+          return next;
+        });
+      }
+
+      const allowedIds = new Set<string>([
+        ...BUILT_IN_ENTRIES.map((e) => e.id),
+        ...existingCustomIds,
+      ]);
+      const validIds = payload.entryIds.filter((id) => allowedIds.has(id));
+      const listId = makeLocalId('lst');
+      const newList: CustomList = {
+        id: listId,
+        name: payload.name,
+        folderId,
+        entryIds: validIds,
+        createdAt: now,
+        updatedAt: now,
+      };
+      setCustomLists((prev) => {
+        const next = [...prev, newList];
+        saveKey('customLists', next);
+        return next;
+      });
+      return { listId, cardCount: validIds.length, addedCustomCount };
+    },
+    [customEntries]
+  );
+
+  const handleRateCard = useCallback((entryId: string, rating: ReviewRating) => {
+    const now = Date.now();
+    let wasNew = false;
+    setProgress((prev) => {
+      const current = prev[entryId];
+      wasNew = !current || current.status === 'new';
+      const updated = calculateNextReview(current, entryId, rating, now);
+      const next = { ...prev, [entryId]: updated };
+      saveKey('progress', next);
+      return next;
+    });
+    const todayKey = getTodayKey(new Date(now));
+    setActivity((prev) => {
+      const cur = prev[todayKey] || { date: todayKey, reviewed: 0, correct: 0, newLearned: 0 };
+      const updated: DailyActivity = {
+        ...cur,
+        reviewed: cur.reviewed + 1,
+        correct: cur.correct + (rating >= 3 ? 1 : 0),
+        newLearned: cur.newLearned + (wasNew ? 1 : 0),
+      };
+      const next = { ...prev, [todayKey]: updated };
+      saveKey('activity', next);
+      return next;
+    });
   }, []);
 
   const handleImportBackup = useCallback(
     (payload: BackupPayload, mode: 'merge' | 'replace') => {
+      const incomingFolders = payload.listFolders || [];
+      const incomingLists = payload.customLists || [];
+
       if (mode === 'replace') {
+        const normalized = normalizeFolderHierarchy(incomingFolders, incomingLists);
         setProgress(payload.progress);
         setCustomEntries(payload.customEntries);
         setActivity(payload.activity);
         setSettings(payload.settings);
+        setListFolders(normalized.folders);
+        setCustomLists(normalized.lists);
         saveKey('progress', payload.progress);
         saveKey('customEntries', payload.customEntries);
         saveKey('activity', payload.activity);
         saveKey('settings', payload.settings);
+        saveKey('listFolders', normalized.folders);
+        saveKey('customLists', normalized.lists);
       } else {
         setProgress((prev) => {
           const merged = { ...prev };
@@ -301,9 +607,42 @@ export default function App() {
           saveKey('activity', merged);
           return merged;
         });
+
+        const mergedFoldersMap = new Map<string, ListFolder>();
+        for (const f of listFolders) mergedFoldersMap.set(f.id, f);
+        for (const incoming of incomingFolders) {
+          const cur = mergedFoldersMap.get(incoming.id);
+          if (!cur || incoming.updatedAt >= cur.updatedAt) {
+            mergedFoldersMap.set(incoming.id, incoming);
+          }
+        }
+
+        const mergedListsMap = new Map<string, CustomList>();
+        for (const l of customLists) mergedListsMap.set(l.id, l);
+        for (const incoming of incomingLists) {
+          const cur = mergedListsMap.get(incoming.id);
+          if (!cur) {
+            mergedListsMap.set(incoming.id, incoming);
+          } else {
+            const newer = incoming.updatedAt >= cur.updatedAt ? incoming : cur;
+            mergedListsMap.set(incoming.id, {
+              ...newer,
+              entryIds: Array.from(new Set([...cur.entryIds, ...incoming.entryIds])),
+            });
+          }
+        }
+
+        const normalized = normalizeFolderHierarchy(
+          Array.from(mergedFoldersMap.values()),
+          Array.from(mergedListsMap.values())
+        );
+        setListFolders(normalized.folders);
+        setCustomLists(normalized.lists);
+        saveKey('listFolders', normalized.folders);
+        saveKey('customLists', normalized.lists);
       }
     },
-    []
+    [customLists, listFolders]
   );
 
   const handleResetProgress = useCallback(() => {
@@ -319,6 +658,7 @@ export default function App() {
   };
 
   const handleOpenLists = (tab: CardBucket) => {
+    setListSection('buckets');
     setListTab(tab);
     navigate('lists');
   };
@@ -507,6 +847,7 @@ export default function App() {
             onSetBucket={handleSetBucket}
             onToggleFavorite={handleToggleFavorite}
             onOpenLists={handleOpenLists}
+            onOpenAddToList={setAddToListEntryId}
           />
         ) : view === 'lists' ? (
           <div className="px-1.5 sm:px-0 pt-1">
@@ -515,10 +856,30 @@ export default function App() {
               progress={progress}
               settings={settings}
               activeTab={listTab}
+              activeSection={listSection}
+              onChangeSection={setListSection}
               onChangeTab={setListTab}
               onSetBucket={handleSetBucket}
               onClearBucket={handleClearBucket}
               onGoHome={() => navigate('home')}
+              folders={listFolders}
+              lists={customLists}
+              onUpdateSettings={handleUpdateSettings}
+              onToggleFavorite={handleToggleFavorite}
+              onCreateFolder={handleCreateFolder}
+              onRenameFolder={handleRenameFolder}
+              onMoveFolder={handleMoveFolder}
+              onDeleteFolder={handleDeleteFolder}
+              onCreateList={handleCreateList}
+              onRenameList={handleRenameList}
+              onMoveList={handleMoveList}
+              onDeleteList={handleDeleteList}
+              onToggleEntryInList={handleToggleEntryInList}
+              onRemoveEntryFromList={handleRemoveEntryFromList}
+              onReorderListEntries={handleReorderListEntries}
+              onImportSingleList={handleImportSingleList}
+              onRateCard={handleRateCard}
+              onOpenAddToList={setAddToListEntryId}
             />
           </div>
         ) : view === 'favorites' ? (
@@ -532,6 +893,7 @@ export default function App() {
               onClearFavorites={handleClearFavorites}
               onGoHome={() => navigate('home')}
               onGoLibrary={() => navigate('library')}
+              onOpenAddToList={setAddToListEntryId}
             />
           </div>
         ) : view === 'library' ? (
@@ -545,6 +907,7 @@ export default function App() {
               onSetBucket={handleSetBucket}
               onMarkStatus={handleMarkStatus}
               onDeleteEntry={handleDeleteEntry}
+              onOpenAddToList={setAddToListEntryId}
             />
           </div>
         ) : (
@@ -555,6 +918,8 @@ export default function App() {
               progress={progress}
               activity={activity}
               settings={settings}
+              listFolders={listFolders}
+              customLists={customLists}
               onUpdateSettings={handleUpdateSettings}
               onImportBackup={handleImportBackup}
               onResetProgress={handleResetProgress}
@@ -604,6 +969,16 @@ export default function App() {
           })}
         </div>
       </nav>
+
+      <AddToListModal
+        entry={addToListEntry}
+        folders={listFolders}
+        lists={customLists}
+        validEntryIds={validEntryIds}
+        onClose={() => setAddToListEntryId(null)}
+        onToggleEntryInList={handleToggleEntryInList}
+        onCreateListAndAdd={handleCreateListAndAdd}
+      />
 
       <OfflineIndicator />
     </div>

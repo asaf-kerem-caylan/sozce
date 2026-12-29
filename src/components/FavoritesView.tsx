@@ -3,6 +3,7 @@ import {
   Bookmark,
   ChevronDown,
   ChevronUp,
+  ListPlus,
   Search,
   Trash2,
   Volume2,
@@ -22,6 +23,7 @@ interface FavoritesViewProps {
   onClearFavorites: () => void;
   onGoHome: () => void;
   onGoLibrary: () => void;
+  onOpenAddToList: (entryId: string) => void;
 }
 
 const BUCKET_LABELS: Record<CardBucket, string> = {
@@ -41,6 +43,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
   onClearFavorites,
   onGoHome,
   onGoLibrary,
+  onOpenAddToList,
 }) => {
   const [query, setQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState<CEFRLevel | 'all'>('all');
@@ -261,6 +264,15 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                   </button>
 
                   <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onOpenAddToList(entry.id)}
+                      className="min-h-[38px] min-w-[36px] flex items-center justify-center rounded-lg text-[#526071] dark:text-[#94A3B8] hover:text-[#357ABD] dark:hover:text-[#85B4FB] hover:bg-[#EEF2F6] dark:hover:bg-[#253040] cursor-pointer"
+                      aria-label={`${entry.term} özel listeye ekle`}
+                      title="Özel listeye ekle"
+                    >
+                      <ListPlus className="w-4 h-4" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => onToggleFavorite(entry.id)}
