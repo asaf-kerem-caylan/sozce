@@ -41,6 +41,46 @@ import { STAGE2_EVERYDAY_PACK } from './packs/stage2EverydayPack';
 import { STAGE2_DAILY_PLUS_PACK } from './packs/stage2DailyPlusPack';
 import { STAGE2_EXPRESSIONS_PACK } from './packs/stage2ExpressionsPack';
 import { STAGE2_TOP_UP_PACK } from './packs/stage2TopUpPack';
+import { STAGE3_FOOD_PACK } from './packs/stage3FoodPack';
+import { STAGE3_HEALTH_HOME_PACK } from './packs/stage3HealthHomePack';
+import { STAGE3_WORK_TECH_PACK } from './packs/stage3WorkTechPack';
+import { STAGE3_SOCIAL_CULTURE_PACK } from './packs/stage3SocialCulturePack';
+import { STAGE3_VERBS_PHRASES_PACK } from './packs/stage3VerbsPhrasesPack';
+import { STAGE3_EVERYDAY_MIX_PACK } from './packs/stage3EverydayMixPack';
+import { STAGE3_CITY_TRAVEL_PACK } from './packs/stage3CityTravelPack';
+import { STAGE3_DAILY_OBJECTS_PACK } from './packs/stage3DailyObjectsPack';
+import { STAGE3_ANIMALS_NATURE_PACK } from './packs/stage3AnimalsNaturePack';
+import { STAGE3_EVERYDAY_BOOST_PACK } from './packs/stage3EverydayBoostPack';
+import { STAGE3_CRAFTS_HOBBIES_PACK } from './packs/stage3CraftsHobbiesPack';
+import { STAGE3_DAILY_LIFE_PLUS_PACK } from './packs/stage3DailyLifePlusPack';
+import { STAGE3_TOP_UP_PACK } from './packs/stage3TopUpPack';
+import { STAGE4_HOME_FOOD_PACK } from './packs/stage4HomeFoodPack';
+import { STAGE4_HEALTH_SPORT_PACK } from './packs/stage4HealthSportPack';
+import { STAGE4_WORK_FINANCE_PACK } from './packs/stage4WorkFinancePack';
+import { STAGE4_LAW_CIVIC_PACK } from './packs/stage4LawCivicPack';
+import { STAGE4_TRAVEL_NATURE_PACK } from './packs/stage4TravelNaturePack';
+import { STAGE4_CULTURE_ARTS_PACK } from './packs/stage4CultureArtsPack';
+import { STAGE4_EMOTIONS_SOCIAL_PACK } from './packs/stage4EmotionsSocialPack';
+import { STAGE4_PHRASES_IDIOMS_PACK } from './packs/stage4PhrasesIdiomsPack';
+import { STAGE4_SCIENCE_TECH_PACK } from './packs/stage4ScienceTechPack';
+import { STAGE4_KITCHEN_WORLD_PACK } from './packs/stage4KitchenWorldPack';
+import { STAGE4_CITY_TRANSIT_PACK } from './packs/stage4CityTransitPack';
+import { STAGE4_HOBBY_CRAFT_PACK } from './packs/stage4HobbyCraftPack';
+import { STAGE4_EVERYDAY_ADJS_PACK } from './packs/stage4EverydayAdjsPack';
+import { STAGE4_BOTANY_GARDEN_PACK } from './packs/stage4BotanyGardenPack';
+import { STAGE4_MARINE_SPACE_PACK } from './packs/stage4MarineSpacePack';
+import { STAGE4_MUSIC_DESIGN_PACK } from './packs/stage4MusicDesignPack';
+import { STAGE4_HOME_TECH_PACK } from './packs/stage4HomeTechPack';
+import { STAGE4_SOCIAL_HISTORY_PACK } from './packs/stage4SocialHistoryPack';
+import { STAGE4_DAILY_COMPOUNDS_PACK } from './packs/stage4DailyCompoundsPack';
+import { STAGE4_ZOOLOGY_WILDLIFE_PACK } from './packs/stage4ZoologyWildlifePack';
+import { STAGE4_MEDICINE_ANATOMY_PACK } from './packs/stage4MedicineAnatomyPack';
+import { STAGE4_MINERALS_CHEMISTRY_PACK } from './packs/stage4MineralsChemistryPack';
+import { STAGE4_WORLD_CUISINE_CRAFTS_PACK } from './packs/stage4WorldCuisineCraftsPack';
+import { STAGE4_CINEMA_MEDIA_PACK } from './packs/stage4CinemaMediaPack';
+import { STAGE4_ARCHITECTURE_AUTO_PACK } from './packs/stage4ArchitectureAutoPack';
+import { STAGE4_TEXTILES_LANGUAGES_PACK } from './packs/stage4TextilesLanguagesPack';
+import { STAGE4_TOP_UP_PACK } from './packs/stage4TopUpPack';
 
 export const BUILT_IN_ENTRIES: VocabEntry[] = [
   ...A1_A2_ENTRIES,
@@ -85,6 +125,46 @@ export const BUILT_IN_ENTRIES: VocabEntry[] = [
   ...STAGE2_DAILY_PLUS_PACK,
   ...STAGE2_EXPRESSIONS_PACK,
   ...STAGE2_TOP_UP_PACK,
+  ...STAGE3_FOOD_PACK,
+  ...STAGE3_HEALTH_HOME_PACK,
+  ...STAGE3_WORK_TECH_PACK,
+  ...STAGE3_SOCIAL_CULTURE_PACK,
+  ...STAGE3_VERBS_PHRASES_PACK,
+  ...STAGE3_EVERYDAY_MIX_PACK,
+  ...STAGE3_CITY_TRAVEL_PACK,
+  ...STAGE3_DAILY_OBJECTS_PACK,
+  ...STAGE3_ANIMALS_NATURE_PACK,
+  ...STAGE3_EVERYDAY_BOOST_PACK,
+  ...STAGE3_CRAFTS_HOBBIES_PACK,
+  ...STAGE3_DAILY_LIFE_PLUS_PACK,
+  ...STAGE3_TOP_UP_PACK,
+  ...STAGE4_HOME_FOOD_PACK,
+  ...STAGE4_HEALTH_SPORT_PACK,
+  ...STAGE4_WORK_FINANCE_PACK,
+  ...STAGE4_LAW_CIVIC_PACK,
+  ...STAGE4_TRAVEL_NATURE_PACK,
+  ...STAGE4_CULTURE_ARTS_PACK,
+  ...STAGE4_EMOTIONS_SOCIAL_PACK,
+  ...STAGE4_PHRASES_IDIOMS_PACK,
+  ...STAGE4_SCIENCE_TECH_PACK,
+  ...STAGE4_KITCHEN_WORLD_PACK,
+  ...STAGE4_CITY_TRANSIT_PACK,
+  ...STAGE4_HOBBY_CRAFT_PACK,
+  ...STAGE4_EVERYDAY_ADJS_PACK,
+  ...STAGE4_BOTANY_GARDEN_PACK,
+  ...STAGE4_MARINE_SPACE_PACK,
+  ...STAGE4_MUSIC_DESIGN_PACK,
+  ...STAGE4_HOME_TECH_PACK,
+  ...STAGE4_SOCIAL_HISTORY_PACK,
+  ...STAGE4_DAILY_COMPOUNDS_PACK,
+  ...STAGE4_ZOOLOGY_WILDLIFE_PACK,
+  ...STAGE4_MEDICINE_ANATOMY_PACK,
+  ...STAGE4_MINERALS_CHEMISTRY_PACK,
+  ...STAGE4_WORLD_CUISINE_CRAFTS_PACK,
+  ...STAGE4_CINEMA_MEDIA_PACK,
+  ...STAGE4_ARCHITECTURE_AUTO_PACK,
+  ...STAGE4_TEXTILES_LANGUAGES_PACK,
+  ...STAGE4_TOP_UP_PACK,
 ];
 
 export const CEFR_LEVELS: CEFRLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
